@@ -15,6 +15,7 @@ $$H = J \sum_{\langle i,j \rangle} S_i S_j, \quad J > 0 \text{ (反铁磁)}, \qu
 ### 计算目标
 
 计算以下物理量随温度的变化：
+
 - **能量** $E/N$（每个格点的平均能量）
 - **比热** $C_v = \frac{\langle E^2 \rangle - \langle E \rangle^2}  {N k_B T^2}$
 - **均匀磁化强度** $M_z = |\langle \frac{1}{N}\sum_i S_i \rangle|$
@@ -292,6 +293,7 @@ python3 scripts/compare_models.py results_hexa_lattice.txt \
 ### 参数调整
 
 在各模型的 `.h` 头文件中修改宏定义：
+
 - `Lx`：晶格尺寸（三角：6，Kagome：4）
 - `Nw`：预热交换次数（默认：5000）
 - `Np`：每次箱的测量交换次数（默认：50000）

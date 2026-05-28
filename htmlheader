@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>准一维梯子晶格反铁磁伊辛模型蒙特卡洛模拟报告</title>
+    
+    <!-- MathJax 配置：渲染 LaTeX 公式，支持内联和显示模式 -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true,
+                tags: 'ams'
+            },
+            svg: { fontCache: 'global' },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+                ignoreHtmlClass: 'no-mathjax'
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+
+    <style>
+        /* 全局样式：干净学术风格，适合打印和屏幕阅读 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Roboto', 'Noto Sans', system-ui, -apple-system, sans-serif;
+            background: #fafafa;
+            color: #1e2a3e;
+            line-height: 1.55;
+            padding: 2rem 1rem;
+        }
+
+        .report-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            border-radius: 12px;
+            padding: 2rem 2rem 3rem;
+        }
+
+        /* 标题区域 */
+        h1 {
+            font-size: 1.9rem;
+            border-left: 5px solid #2c7da0;
+            padding-left: 1rem;
+            margin: 0.5rem 0 1rem 0;
+            color: #0b3b4f;
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 2px solid #cbd5e1;
+            color: #1e4a6e;
+        }
+
+        h3 {
+            font-size: 1.35rem;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: #2c5a7a;
+        }
+
+        /* 段落和列表 */
+        p {
+            margin-bottom: 1rem;
+            text-align: justify;
+        }
+
+        ul, ol {
+            margin: 0.75rem 0 1rem 2rem;
+        }
+
+        li {
+            margin-bottom: 0.3rem;
+        }
+
+        a {
+            color: #2c7da0;
+            text-decoration: none;
+            border-bottom: 1px dotted #90b4c4;
+        }
+
+        a:hover {
+            color: #1f5e7a;
+        }
+
+        /* 数学公式内嵌样式优化 */
+        mjx-container {
+            margin: 0.1em 0;
+        }
+
+        /* 图片与图表容器：确保打印不分页 */
+        figure {
+            margin: 1.8rem 0;
+            text-align: center;
+            background: #fefefe;
+            padding: 0.75rem;
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: block;
+            margin: 0 auto;
+        }
+
+        figcaption {
+            margin-top: 0.6rem;
+            font-size: 0.85rem;
+            color: #4a627a;
+            font-style: italic;
+        }
+
+        /* 针对直接 img 标签（不在 figure 中）也避免分页 */
+        img.no-figure {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* 表格与代码块样式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            break-inside: avoid;
+        }
+
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 0.5rem;
+            text-align: center;
+        }
+
+        th {
+            background: #eef2f5;
+        }
+
+        /* ---- code blocks (long listings) ---- */
+        div.sourceCode {
+            margin: 1.2rem 0;
+        }
+
+        pre.sourceCode {
+            background: #f1f5f9;
+            padding: 1rem;
+            border-radius: 12px;
+            overflow-x: auto;
+            white-space: pre;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.85rem;
+            border: 1px solid #e2e8f0;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* plain <pre> (no syntax highlighting) */
+        pre:not(.sourceCode) {
+            background: #f1f5f9;
+            padding: 1rem;
+            border-radius: 12px;
+            overflow-x: auto;
+            white-space: pre;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.85rem;
+            margin: 1.2rem 0;
+            border: 1px solid #e2e8f0;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* inline code */
+        :not(pre) > code {
+            font-family: 'JetBrains Mono', monospace;
+            background: #eef2ff;
+            padding: 0.2rem 0.3rem;
+            border-radius: 6px;
+            font-size: 0.9em;
+        }
+
+        /* reset code inside pre (already styled by pre.sourceCode) */
+        pre code {
+            background: transparent;
+            padding: 0;
+            border-radius: 0;
+            font-size: inherit;
+            font-family: inherit;
+        }
+
+        /* hide empty line-anchor links generated by syntax highlighter */
+        pre.sourceCode span > a[aria-hidden="true"] {
+            display: none;
+        }
+
+        /* 打印优化：避免图片、代码块、公式块被截断 */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+                margin: 0;
+            }
+            .report-container {
+                max-width: 100%;
+                padding: 1.2rem;
+                box-shadow: none;
+                border-radius: 0;
+            }
+            h1, h2, h3 {
+                page-break-after: avoid;
+            }
+            p, ul, li, figure, div.sourceCode, pre, table, .math {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            figure, img {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                max-width: 100% !important;
+            }
+            pre {
+                white-space: pre-wrap;
+                word-wrap: break-word;
+            }
+            a {
+                text-decoration: none;
+                color: black;
+            }
+        }
+
+        /* 辅助断行 */
+        .warning-note {
+            background: #fef9e3;
+            padding: 0.5rem 1rem;
+            border-left: 4px solid #e6b12e;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+        }
+
+        hr {
+            margin: 2rem 0;
+            border: none;
+            height: 1px;
+            background: linear-gradient(to right, #ccc, transparent);
+        }
+
+        footer {
+            font-size: 0.8rem;
+            text-align: center;
+            margin-top: 3rem;
+            color: #6c7a8e;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 1rem;
+        }
+    </style>
+</head>

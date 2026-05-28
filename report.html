@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>准一维梯子晶格反铁磁伊辛模型蒙特卡洛模拟报告</title>
+    
+    <!-- MathJax 配置：渲染 LaTeX 公式，支持内联和显示模式 -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true,
+                tags: 'ams'
+            },
+            svg: { fontCache: 'global' },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+                ignoreHtmlClass: 'no-mathjax'
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+
+    <style>
+        /* 全局样式：干净学术风格，适合打印和屏幕阅读 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Roboto', 'Noto Sans', system-ui, -apple-system, sans-serif;
+            background: #fafafa;
+            color: #1e2a3e;
+            line-height: 1.55;
+            padding: 2rem 1rem;
+        }
+
+        .report-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            border-radius: 12px;
+            padding: 2rem 2rem 3rem;
+        }
+
+        /* 标题区域 */
+        h1 {
+            font-size: 1.9rem;
+            border-left: 5px solid #2c7da0;
+            padding-left: 1rem;
+            margin: 0.5rem 0 1rem 0;
+            color: #0b3b4f;
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 2px solid #cbd5e1;
+            color: #1e4a6e;
+        }
+
+        h3 {
+            font-size: 1.35rem;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: #2c5a7a;
+        }
+
+        /* 段落和列表 */
+        p {
+            margin-bottom: 1rem;
+            text-align: justify;
+        }
+
+        ul, ol {
+            margin: 0.75rem 0 1rem 2rem;
+        }
+
+        li {
+            margin-bottom: 0.3rem;
+        }
+
+        a {
+            color: #2c7da0;
+            text-decoration: none;
+            border-bottom: 1px dotted #90b4c4;
+        }
+
+        a:hover {
+            color: #1f5e7a;
+        }
+
+        /* 数学公式内嵌样式优化 */
+        mjx-container {
+            margin: 0.1em 0;
+        }
+
+        /* 图片与图表容器：确保打印不分页 */
+        figure {
+            margin: 1.8rem 0;
+            text-align: center;
+            background: #fefefe;
+            padding: 0.75rem;
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: block;
+            margin: 0 auto;
+        }
+
+        figcaption {
+            margin-top: 0.6rem;
+            font-size: 0.85rem;
+            color: #4a627a;
+            font-style: italic;
+        }
+
+        /* 针对直接 img 标签（不在 figure 中）也避免分页 */
+        img.no-figure {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* 表格与代码块样式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            break-inside: avoid;
+        }
+
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 0.5rem;
+            text-align: center;
+        }
+
+        th {
+            background: #eef2f5;
+        }
+
+        /* ---- code blocks (long listings) ---- */
+        div.sourceCode {
+            margin: 1.2rem 0;
+        }
+
+        pre.sourceCode {
+            background: #f1f5f9;
+            padding: 1rem;
+            border-radius: 12px;
+            overflow-x: auto;
+            white-space: pre;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.85rem;
+            border: 1px solid #e2e8f0;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* plain <pre> (no syntax highlighting) */
+        pre:not(.sourceCode) {
+            background: #f1f5f9;
+            padding: 1rem;
+            border-radius: 12px;
+            overflow-x: auto;
+            white-space: pre;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.85rem;
+            margin: 1.2rem 0;
+            border: 1px solid #e2e8f0;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        /* inline code */
+        :not(pre) > code {
+            font-family: 'JetBrains Mono', monospace;
+            background: #eef2ff;
+            padding: 0.2rem 0.3rem;
+            border-radius: 6px;
+            font-size: 0.9em;
+        }
+
+        /* reset code inside pre (already styled by pre.sourceCode) */
+        pre code {
+            background: transparent;
+            padding: 0;
+            border-radius: 0;
+            font-size: inherit;
+            font-family: inherit;
+        }
+
+        /* hide empty line-anchor links generated by syntax highlighter */
+        pre.sourceCode span > a[aria-hidden="true"] {
+            display: none;
+        }
+
+        /* 打印优化：避免图片、代码块、公式块被截断 */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+                margin: 0;
+            }
+            .report-container {
+                max-width: 100%;
+                padding: 1.2rem;
+                box-shadow: none;
+                border-radius: 0;
+            }
+            h1, h2, h3 {
+                page-break-after: avoid;
+            }
+            p, ul, li, figure, div.sourceCode, pre, table, .math {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            figure, img {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                max-width: 100% !important;
+            }
+            pre {
+                white-space: pre-wrap;
+                word-wrap: break-word;
+            }
+            a {
+                text-decoration: none;
+                color: black;
+            }
+        }
+
+        /* 辅助断行 */
+        .warning-note {
+            background: #fef9e3;
+            padding: 0.5rem 1rem;
+            border-left: 4px solid #e6b12e;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+        }
+
+        hr {
+            margin: 2rem 0;
+            border: none;
+            height: 1px;
+            background: linear-gradient(to right, #ccc, transparent);
+        }
+
+        footer {
+            font-size: 0.8rem;
+            text-align: center;
+            margin-top: 3rem;
+            color: #6c7a8e;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 1rem;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1
+id="ising模型的并行回火蒙特卡洛模拟实验报告">Ising模型的并行回火蒙特卡洛模拟实验报告</h1>
+<h2 id="一实验内容介绍">一、实验内容介绍</h2>
+<p>本实验使用<strong>并行回火（Parallel
+Tempering）蒙特卡洛方法</strong>模拟<strong>三角晶格（或Kagome晶格）反铁磁Ising（或经典Heisenberg）模型</strong>的热力学性质。</p>
+<h3 id="物理模型">物理模型</h3>
+<p>三角晶格反铁磁Ising模型的哈密顿量为：</p>
+<p><span
+class="math display"><em>H</em> = <em>J</em>∑<sub>⟨<em>i</em>, <em>j</em>⟩</sub><em>S</em><sub><em>i</em></sub><em>S</em><sub><em>j</em></sub>,  <em>J</em> &gt; 0
+(反铁磁),  <em>S</em><sub><em>i</em></sub> = ±1</span></p>
+<p>其中 <span class="math inline">⟨<em>i</em>, <em>j</em>⟩</span>
+表示最近邻自旋对。三角晶格上每个格点有6个最近邻，晶格具有几何阻挫（geometric
+frustration）特性：每个三角形上无法同时使三条边均为反铁磁排列，导致基态具有广泛的简并度。</p>
+<h3 id="计算目标">计算目标</h3>
+<p>计算以下物理量随温度的变化：</p>
+<ul>
+<li><strong>能量</strong> <span
+class="math inline"><em>E</em>/<em>N</em></span>（每个格点的平均能量）</li>
+<li><strong>比热</strong> <span class="math inline">$C_v = \frac{\langle
+E^2 \rangle - \langle E \rangle^2}  {N k_B T^2}$</span></li>
+<li><strong>均匀磁化强度</strong> <span class="math inline">$M_z =
+|\langle \frac{1}{N}\sum_i S_i \rangle|$</span></li>
+<li><strong>均匀磁化率</strong> <span class="math inline">$\chi =
+\frac{N\langle m^2 \rangle - \langle m \rangle^2}{T}$</span></li>
+</ul>
+<h2 id="二实验平台说明">二、实验平台说明</h2>
+<table>
+<thead>
+<tr class="header">
+<th>项目</th>
+<th>详情</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>操作系统</strong></td>
+<td>Debian GNU/Linux 13 (trixie)</td>
+</tr>
+<tr class="even">
+<td><strong>内核版本</strong></td>
+<td>Linux 6.12.88+deb13-amd64</td>
+</tr>
+<tr class="odd">
+<td><strong>处理器</strong></td>
+<td>Intel(R) Core(TM) Ultra 5 125H</td>
+</tr>
+<tr class="even">
+<td><strong>编译器</strong></td>
+<td>GCC 14.2.0 (Debian 14.2.0-19)</td>
+</tr>
+<tr class="odd">
+<td><strong>编译优化</strong></td>
+<td>-O3 -march=native</td>
+</tr>
+<tr class="even">
+<td><strong>编程语言</strong></td>
+<td>C (C99)</td>
+</tr>
+<tr class="odd">
+<td><strong>数学库</strong></td>
+<td>libm</td>
+</tr>
+</tbody>
+</table>
+<h2 id="三代码解析与实验设置">三、代码解析与实验设置</h2>
+<h3 id="三角晶格表示">3.1 三角晶格表示</h3>
+<p>三角晶格使用 <span
+class="math inline"><em>L</em><sub><em>x</em></sub> × <em>L</em><sub><em>x</em></sub></span>
+平行四边形（rhombus）胞，具有周期性边界条件（PBC）。两个基矢方向夹角为60°。对于
+<span
+class="math inline"><em>L</em><sub><em>x</em></sub> = 6</span>，系统共有
+<span
+class="math inline"><em>N</em> = <em>L</em><sub><em>x</em></sub><sup>2</sup> = 36</span>
+个格点。</p>
+<p>每个格点 <span class="math inline">(<em>i</em>, <em>j</em>)</span>
+有6个最近邻：</p>
+<pre><code>(i+1, j), (i-1, j), (i, j+1), (i, j-1), (i-1, j+1), (i+1, j-1)</code></pre>
+<p>所有坐标取模 <span
+class="math inline"><em>L</em><sub><em>x</em></sub></span>
+实现周期性边界条件。</p>
+<h3 id="并行回火算法">3.2 并行回火算法</h3>
+<p>并行回火（也称副本交换法）维护 <span
+class="math inline"><em>N</em><sub><em>T</em></sub> = 101</span>
+个不同温度副本，温度区间为 <span
+class="math inline"><em>T</em> ∈ [0.02, 2.02]</span>，步长为 <span
+class="math inline"><em>Δ</em><em>T</em> = 0.02</span>。</p>
+<p><strong>算法流程：</strong></p>
+<ol type="1">
+<li><p><strong>初始化</strong>：在每个温度 <span
+class="math inline"><em>T</em><sub><em>i</em></sub></span>
+创建随机自旋构型，计算初始能量 <span
+class="math inline"><em>E</em><sub><em>i</em></sub></span></p></li>
+<li><p><strong>预热阶段</strong>（<span
+class="math inline"><em>N</em><sub><em>w</em></sub> = 5000</span>
+次交换）：</p>
+<ul>
+<li>每个副本执行 <span
+class="math inline"><em>N</em><sub><em>s</em><em>w</em><em>e</em><em>e</em><em>p</em></sub> = 5</span>
+次局部Metropolis扫描</li>
+<li>交替进行偶/奇温度对的副本交换尝试</li>
+<li>交换接受概率：<span
+class="math inline"><em>P</em><sub><em>a</em><em>c</em><em>c</em></sub> = min (1, exp [(<em>β</em><sub><em>A</em></sub> − <em>β</em><sub><em>B</em></sub>)(<em>E</em><sub><em>A</em></sub> − <em>E</em><sub><em>B</em></sub>)])</span></li>
+</ul></li>
+<li><p><strong>测量阶段</strong>（<span
+class="math inline"><em>N</em><sub><em>p</em></sub> = 50000</span>
+次交换/箱，共 <span
+class="math inline"><em>N</em><sub><em>b</em></sub> = 20</span>
+箱）：</p>
+<ul>
+<li>每 <span class="math inline"><em>N</em><sub>0</sub> = 10</span>
+次交换记录一次观测量</li>
+<li>使用Jackknife方法估计统计误差</li>
+</ul></li>
+</ol>
+<h3 id="关键代码结构">3.3 关键代码结构</h3>
+<p><strong>能量计算</strong>（<code>total_energy</code>）：对每个格点的3个特定方向求和，每条键恰好被计数一次：</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>etot <span class="op">+=</span> J <span class="op">*</span> s0 <span class="op">*</span> <span class="op">(</span>S<span class="op">(</span>i<span class="op">+</span><span class="dv">1</span><span class="op">,</span>j<span class="op">)</span> <span class="op">+</span> S<span class="op">(</span>i<span class="op">,</span>j<span class="op">+</span><span class="dv">1</span><span class="op">)</span> <span class="op">+</span> S<span class="op">(</span>i<span class="op">-</span><span class="dv">1</span><span class="op">,</span>j<span class="op">+</span><span class="dv">1</span><span class="op">));</span></span></code></pre></div>
+<p><strong>能量差分</strong>（<code>delta_energy</code>）：翻转自旋时，能量变化为6个近邻贡献之和：</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>dE <span class="op">=</span> <span class="op">-</span><span class="dv">2</span> <span class="op">*</span> J <span class="op">*</span> s0 <span class="op">*</span> sum<span class="op">(</span><span class="dv">6</span> nearest neighbors<span class="op">);</span></span></code></pre></div>
+<p>这保证了能量追踪的一致性和正确性。</p>
+<p><strong>Metropolis判据</strong>：</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span>dE <span class="op">&lt;=</span> <span class="fl">0.0</span> <span class="op">||</span> rand01<span class="op">()</span> <span class="op">&lt;</span> exp<span class="op">(-</span>dE <span class="op">/</span> T<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin <span class="op">=</span> <span class="op">-</span>grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>energy <span class="op">+=</span> dE<span class="op">;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="模拟参数">3.4 模拟参数</h3>
+<table>
+<thead>
+<tr class="header">
+<th>参数</th>
+<th>符号</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>晶格尺寸</td>
+<td><span
+class="math inline"><em>L</em><sub><em>x</em></sub></span></td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td>格点总数</td>
+<td><span class="math inline"><em>N</em></span></td>
+<td>36</td>
+</tr>
+<tr class="odd">
+<td>耦合常数</td>
+<td><span class="math inline"><em>J</em></span></td>
+<td>1.0</td>
+</tr>
+<tr class="even">
+<td>温度数</td>
+<td><span
+class="math inline"><em>N</em><sub><em>T</em></sub></span></td>
+<td>101</td>
+</tr>
+<tr class="odd">
+<td>温度范围</td>
+<td><span class="math inline"><em>T</em></span></td>
+<td>[0.02, 2.02]</td>
+</tr>
+<tr class="even">
+<td>预热交换次数</td>
+<td><span
+class="math inline"><em>N</em><sub><em>w</em></sub></span></td>
+<td>5000</td>
+</tr>
+<tr class="odd">
+<td>测量交换次数</td>
+<td><span
+class="math inline"><em>N</em><sub><em>p</em></sub></span></td>
+<td>50000</td>
+</tr>
+<tr class="even">
+<td>统计箱数</td>
+<td><span
+class="math inline"><em>N</em><sub><em>b</em></sub></span></td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>测量间隔</td>
+<td><span class="math inline"><em>N</em><sub>0</sub></span></td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>局部扫描倍数</td>
+<td><span
+class="math inline"><em>N</em><sub><em>s</em><em>w</em><em>e</em><em>e</em><em>p</em><em>s</em></sub></span></td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<h3 id="kagome晶格的构造方法">3.5 Kagome晶格的构造方法</h3>
+<p>Kagome晶格的代码实现基于”在父三角晶格键上放置格点”的构造思路，分三步完成。</p>
+<p><strong>第一步：父三角晶格</strong></p>
+<p>首先建立 <span
+class="math inline"><em>L</em><sub><em>x</em></sub> × <em>L</em><sub><em>x</em></sub></span>
+个原胞的三角Bravais晶格（基矢夹角60°），原胞坐标 <span
+class="math inline">(<em>i</em>, <em>j</em>)</span> 满足 <span
+class="math inline">0 ≤ <em>i</em>, <em>j</em> &lt; <em>L</em><sub><em>x</em></sub></span>。对于
+<span
+class="math inline"><em>L</em><sub><em>x</em></sub> = 4</span>，共有
+<span class="math inline">4 × 4 = 16</span> 个原胞。</p>
+<p><strong>第二步：在三条键的中点放置子晶格格点</strong></p>
+<p>三角晶格每个原胞 <span
+class="math inline">(<em>i</em>, <em>j</em>)</span>
+向三个方向各发出一条键。在这三条键的<strong>中点</strong>各放置一个Kagome格点，构成一个原胞内的3个子晶格：</p>
+<table>
+<thead>
+<tr class="header">
+<th>子晶格</th>
+<th>所在键的方向</th>
+<th>键的端点</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline"><em>a</em> = 0</span></td>
+<td>水平方向 <span class="math inline">(1, 0)</span></td>
+<td><span
+class="math inline">(<em>i</em>, <em>j</em>) → (<em>i</em> + 1, <em>j</em>)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline"><em>a</em> = 1</span></td>
+<td>60°方向 <span class="math inline">(0, 1)</span></td>
+<td><span
+class="math inline">(<em>i</em>, <em>j</em>) → (<em>i</em>, <em>j</em> + 1)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline"><em>a</em> = 2</span></td>
+<td>120°方向 <span class="math inline">(−1, 1)</span></td>
+<td><span
+class="math inline">(<em>i</em>, <em>j</em>) → (<em>i</em> − 1, <em>j</em> + 1)</span></td>
+</tr>
+</tbody>
+</table>
+<p>共计 <span
+class="math inline">3 × <em>L</em><sub><em>x</em></sub><sup>2</sup> = 48</span>
+个Kagome格点，存储为 <code>grid[i][j][a]</code>。</p>
+<p><strong>第三步：通过共享顶点确定近邻关系</strong></p>
+<p>Kagome晶格的核心拓扑规则：<strong>两个Kagome格点互为近邻，当且仅当它们各自所在的键共享父三角晶格的一个顶点</strong>。</p>
+<p>以子晶格 <span class="math inline"><em>a</em> = 0</span> 在 <span
+class="math inline">(<em>i</em>, <em>j</em>)</span> 的格点为例——它位于键
+<span
+class="math inline">(<em>i</em>, <em>j</em>) → (<em>i</em> + 1, <em>j</em>)</span>
+的中点，该键有两个端点：</p>
+<ul>
+<li><strong>左端点</strong> <span
+class="math inline">(<em>i</em>, <em>j</em>)</span>：同时是子晶格1键
+<span class="math inline">(0, 1)</span> 和子晶格2键 <span
+class="math inline">(−1, 1)</span> 的起点，因此近邻包含 <span
+class="math inline">(<em>i</em>, <em>j</em>, 1)</span> 和 <span
+class="math inline">(<em>i</em>, <em>j</em>, 2)</span></li>
+<li><strong>右端点</strong> <span
+class="math inline">(<em>i</em> + 1, <em>j</em>)</span>：与其相连的键中，到达此点的
+<span class="math inline">(0, −1)</span> 键（来自 <span
+class="math inline">(<em>i</em> + 1, <em>j</em> − 1)</span>）对应子晶格1在
+<span
+class="math inline">(<em>i</em> + 1, <em>j</em> − 1)</span>，到达此点的
+<span class="math inline">(1, −1)</span> 键对应子晶格2在 <span
+class="math inline">(<em>i</em>, <em>j</em> − 1)</span>。根据实际近邻表（下），这两个近邻分别对应
+<span class="math inline">(<em>i</em> − 1, <em>j</em> + 1, 1)</span> 和
+<span class="math inline">(<em>i</em>, <em>j</em> − 1, 2)</span></li>
+</ul>
+<p>完整近邻偏移表 <code>nbr_kagome[3][4][3]</code> 编码如下：</p>
+<pre><code>子晶格 0: (0,0,2), (0,-1,2), (0,0,1), (-1,1,1)
+子晶格 1: (0,0,0), (1,-1,0), (0,0,2), (-1,0,2)
+子晶格 2: (0,0,0), (0,1,0),  (0,0,1), (1,0,1)</code></pre>
+<p>每条目 <span
+class="math inline">(<em>d</em><em>i</em>, <em>d</em><em>j</em>, <em>d</em><em>a</em>)</span>
+表示近邻位于原胞 <span
+class="math inline">(<em>i</em> + <em>d</em><em>i</em>, <em>j</em> + <em>d</em><em>j</em>)</span>
+的子晶格 <span class="math inline"><em>d</em><em>a</em></span>（坐标以模
+<span class="math inline"><em>L</em><sub><em>x</em></sub></span>
+实现PBC）。</p>
+<p>对称性验证：子晶格0的N0是 <span
+class="math inline">(0, 0, 2)</span>，子晶格2的N0是 <span
+class="math inline">(0, 0, 0)</span>——互为逆近邻。所有12条近邻关系均满足此对称性，保证能量计算中每条键被恰好计数两次（一次从每端），除以2后得到正确的总能量。</p>
+<p><strong>Kagome与三角晶格的几何对比</strong>：</p>
+<table>
+<colgroup>
+<col style="width: 23%" />
+<col style="width: 34%" />
+<col style="width: 42%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>属性</th>
+<th>三角晶格</th>
+<th>Kagome晶格</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>每个格点的近邻数</td>
+<td>6</td>
+<td><strong>4</strong>（来自排除同子晶格）</td>
+</tr>
+<tr class="even">
+<td>三角形共享方式</td>
+<td>边共享 (edge-sharing)</td>
+<td><strong>顶点共享</strong> (corner-sharing)</td>
+</tr>
+<tr class="odd">
+<td>每条键属于</td>
+<td>2个三角形</td>
+<td><strong>1个三角形</strong></td>
+</tr>
+<tr class="even">
+<td>单自旋翻转</td>
+<td><span
+class="math inline"><em>Δ</em><em>E</em> ∈ {0, ±4<em>J</em>, ±8<em>J</em>, ±12<em>J</em>}</span></td>
+<td><span
+class="math inline"><em>Δ</em><em>E</em> ∈ {0, ±4<em>J</em>, ±8<em>J</em>}</span></td>
+</tr>
+<tr class="odd">
+<td>基态简并度</td>
+<td>广泛（<span
+class="math inline"><em>S</em><sub>0</sub> ≈ 0.323<em>k</em><sub><em>B</em></sub></span>/格点）</td>
+<td><strong>更大</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Kagome晶格的近邻排除同子晶格这一性质源于几何：同一方向的键互相平行、永不相交，因此永不共享顶点。这导致每个格点仅有4个近邻（vs
+三角晶格的6个）。更重要的是，三角形之间仅共享顶点而不共享边——这意味着每个三角形的能量可以独立地在
+<span
+class="math inline">{−3<em>J</em>, −<em>J</em>, +<em>J</em>, +3<em>J</em>}</span>
+中选取（基态为 <span
+class="math inline">−<em>J</em></span>），而不会通过共享边约束相邻三角形的选择。这使得基态简并度比三角晶格更大，阻挫效应更强。</p>
+<h2 id="四实验结果分析">四、实验结果分析</h2>
+<p>本实验完成了四种模型的蒙特卡洛模拟： 1.
+<strong>三角晶格反铁磁Ising模型</strong>（L=6，N=36） 2.
+<strong>Kagome晶格反铁磁Ising模型</strong>（L=4，N=48） 3.
+<strong>三角晶格反铁磁经典Heisenberg模型</strong>（L=6，N=36） 4.
+<strong>Kagome晶格反铁磁经典Heisenberg模型</strong>（L=4，N=48）</p>
+<h3 id="能量比较">4.1 能量比较</h3>
+<figure>
+<img src="results/comparison_energy.png" alt="能量对比" />
+<figcaption aria-hidden="true">能量对比</figcaption>
+</figure>
+<table>
+<thead>
+<tr class="header">
+<th>模型</th>
+<th><span class="math inline"><em>E</em>/<em>N</em></span> (T→0)</th>
+<th>Cv峰值</th>
+<th>峰值温度</th>
+<th><span class="math inline"><em>χ</em><em>T</em></span>(低温)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>三角Ising</td>
+<td>-1.000</td>
+<td>0.239</td>
+<td>1.40</td>
+<td>0.181</td>
+</tr>
+<tr class="even">
+<td>Kagome Ising</td>
+<td>-1.333</td>
+<td>0.639</td>
+<td>1.12</td>
+<td>~0</td>
+</tr>
+<tr class="odd">
+<td>三角Heisenberg</td>
+<td>-1.481</td>
+<td>1.504</td>
+<td>0.40</td>
+<td>0.003</td>
+</tr>
+<tr class="even">
+<td>Kagome Heisenberg</td>
+<td>-1.386</td>
+<td>1.141</td>
+<td>0.34</td>
+<td>0.003</td>
+</tr>
+</tbody>
+</table>
+<h3 id="三角晶格反铁磁ising模型">4.2 三角晶格反铁磁Ising模型</h3>
+<p><strong>基态能量</strong> <span
+class="math inline"><em>E</em>/<em>N</em> = −1.0</span>。每个三角形上3条边最佳配置为2条反铁磁（<span
+class="math inline">−<em>J</em></span>）和1条铁磁（<span
+class="math inline">+<em>J</em></span>），三角形能量为<span
+class="math inline">−<em>J</em></span>。这与模拟结果一致。</p>
+<p><strong>比热</strong> 展现宽广的Schottky型峰，峰值 <span
+class="math inline"><em>C</em><sub><em>v</em></sub> ≈ 0.24</span> 位于
+<span
+class="math inline"><em>T</em> ≈ 1.40<em>J</em></span>。三角晶格反铁磁Ising模型<strong>没有有限温度相变</strong>，宽广的比热峰对应于协同顺磁态到高温顺磁态的渡越行为。基态广泛简并度（残余熵
+<span
+class="math inline"><em>S</em><sub>0</sub> ≈ 0.323<em>k</em><sub><em>B</em></sub></span>/格点，Wannier
+1950）导致了此Schottky异常。</p>
+<p><strong>磁化率</strong> 在低温下呈居里型发散 <span
+class="math inline"><em>χ</em> ∝ 1/<em>T</em></span>，<span
+class="math inline"><em>χ</em><em>T</em> ≈ 0.18</span>，被阻挫显著压制（自由自旋居里常数为<span
+class="math inline">1/4</span>）。</p>
+<p><strong>能量追踪精确性</strong>：预热和测量阶段中，每隔1000步重新计算总能量并与追踪值比较，<strong>漂移始终为零</strong>，证明能量追踪完全自洽。</p>
+<p><strong>副本交换效率</strong> 98.6%，温度梯级 <span
+class="math inline"><em>Δ</em><em>T</em> = 0.02</span> 合理。</p>
+<h3 id="kagome晶格反铁磁ising模型">4.3 Kagome晶格反铁磁Ising模型</h3>
+<p><strong>基态能量</strong> <span
+class="math inline"><em>E</em>/<em>N</em> = −1.333 = −4<em>J</em>/3</span>。Kagome晶格的阻挫比三角晶格更强：每个格点仅有4个近邻（三角晶格有6个），且三角形之间仅共享顶点（不共享边），导致更大的基态简并度。</p>
+<p><strong>比热</strong> 峰值 <span
+class="math inline"><em>C</em><sub><em>v</em></sub> ≈ 0.64</span> 位于
+<span
+class="math inline"><em>T</em> ≈ 1.12<em>J</em></span>。与三角晶格相比：
+- 比热峰更高（0.64 vs 0.24），说明Kagome晶格具有更大的基态熵需要释放 -
+峰值温度更低（1.12 vs 1.40），反映Kagome晶格的能隙更小</p>
+<p><strong>低温磁化率</strong> 在极低温（<span
+class="math inline"><em>T</em> &lt; 0.3<em>J</em></span>）下接近零，原因是在极低温下系统被”冻结”在基态流形的某个扇区内。Kagome
+Ising模型的基态流形高度分裂，单自旋翻转（即使是零能翻转）无法遍历所有基态。温度升高至<span
+class="math inline"><em>T</em> ≈ 0.3<em>J</em></span>后系统开始探索更多基态，磁化率开始增长。这也是阻挫系统的一种有趣物理现象。</p>
+<h3 id="三角晶格反铁磁经典heisenberg模型">4.4
+三角晶格反铁磁经典Heisenberg模型</h3>
+<figure>
+<img src="results/results_heisenberg_tri_plot.png"
+alt="Heisenberg结果" />
+<figcaption aria-hidden="true">Heisenberg结果</figcaption>
+</figure>
+<p>基态能量 <span
+class="math inline"><em>E</em>/<em>N</em> = −1.481</span>。Heisenberg自旋（三维单位矢量）比Ising自旋（±1）有更多自由度来优化能量，因此基态能量更低。基态为120°共面有序结构。</p>
+<p>比热在 <span class="math inline"><em>T</em> ≈ 0.40<em>J</em></span>
+处出现尖锐的峰（<span
+class="math inline"><em>C</em><sub><em>v</em></sub> ≈ 1.50</span>），与Ising模型的宽广渡越峰形成鲜明对比。这个尖锐峰暗示有限温度相变的存在。</p>
+<p>物理机制：对于三角晶格反铁磁Heisenberg模型：自旋旋转对称性SO(3)在有限温度被Mermin-Wagner定理破坏（无真正的长程序）；但手性序（chiral
+order）——描述自旋非共面排列的手性——属于离散<span
+class="math inline"><em>Z</em><sub>2</sub></span>对称性，可以在有限温度下存活。比热尖锐峰对应手性相的Ising型相变</p>
+<p>磁化强度从低温的<span
+class="math inline"><em>M</em><sub><em>z</em></sub> ≈ 0.013</span>增长到高温的<span
+class="math inline"><em>M</em><sub><em>z</em></sub> ≈ 0.106</span>。低温下小幅非零磁化可能是有限尺寸效应。</p>
+<p>磁化率 <span
+class="math inline"><em>χ</em><em>T</em> ≈ 0.003</span>远小于Ising模型（0.18）。这是因为Heisenberg自旋的连续旋转对称性导致涨落更大，磁化响应更弱。</p>
+<h3 id="kagome晶格反铁磁经典heisenberg模型">4.5
+Kagome晶格反铁磁经典Heisenberg模型</h3>
+<p>基态能量 <span
+class="math inline"><em>E</em>/<em>N</em> = −1.386</span>。Kagome
+Heisenberg模型的阻挫是所有四个模型中最强的：几何阻挫（Kagome结构）+
+连续自旋自由度 + 强量子涨落（在经典层面表现为热涨落）。</p>
+<p>比热在 <span class="math inline"><em>T</em> ≈ 0.34<em>J</em></span>
+处有峰（<span
+class="math inline"><em>C</em><sub><em>v</em></sub> ≈ 1.14</span>），比三角Heisenberg略低。与三角Heisenberg不同，Kagome
+Heisenberg模型在热力学极限下预计没有有限温度相变。但有限尺寸系统可能表现出类相变行为。</p>
+<p>Kagome反铁磁Heisenberg模型是量子自旋液体候选材料（如Herbertsmithite
+ZnCu₃(OH)₆Cl₂）的理论原型。经典模拟虽不能直接给出量子行为，但能揭示阻挫的基本效应。</p>
+<h3 id="模型间对比与物理讨论">4.6 模型间对比与物理讨论</h3>
+<figure>
+<img src="results/comparison_chi.png" alt="磁化率对比" />
+<figcaption aria-hidden="true">磁化率对比</figcaption>
+</figure>
+<p><strong>阻挫程度排序</strong>（从弱到强）： 三角Ising &lt; Kagome
+Ising &lt; 三角Heisenberg &lt; Kagome Heisenberg</p>
+<p><strong>关键结果分析</strong>：</p>
+<ol type="1">
+<li><p><strong>Ising vs
+Heisenberg</strong>：Heisenberg模型因连续自旋自由度而具有更低的基态能量和更尖锐的比热峰。三角Heisenberg存在有限温手性相变，而三角Ising没有。</p></li>
+<li><p><strong>三角 vs
+Kagome</strong>：Kagome晶格比三角晶格更阻挫（顶点共享vs边共享三角形），导致更大的基态简并度和更丰富的低温物理。</p></li>
+<li><p><strong>有限温度行为</strong>：</p>
+<ul>
+<li>三角Ising：无相变，宽广渡越</li>
+<li>Kagome Ising：无相变，极低温”冻结”</li>
+<li>三角Heisenberg：手性相变（有限温）</li>
+<li>Kagome Heisenberg：无相变（可能），最强阻挫</li>
+</ul></li>
+<li><p><strong>比热峰的系统性变化</strong>：阻挫增强→基态简并度增大→比热峰变高。但峰位置由特征能隙决定，Heisenberg模型的能隙通常比Ising模型小。</p></li>
+</ol>
+<h2 id="五源码与使用方法">五、源码与使用方法</h2>
+<h3 id="项目结构">项目结构</h3>
+<pre><code>src/
+  IsingHexagonalLattice.[hc]      — 三角晶格Ising模型
+  IsingKagomeLattice.[hc]         — Kagome晶格Ising模型
+  HeisenbergTriangleLattice.[hc]  — 三角晶格Heisenberg模型
+  HeisenbergKagomeLattice.[hc]    — Kagome晶格Heisenberg模型
+scripts/
+  analyze_results.py             — 单模型分析与绘图
+  compare_models.py              — 多模型对比分析与绘图
+Makefile                         — 编译与运行自动化
+results_*.txt                    — 各模型的模拟结果</code></pre>
+<h3 id="编译">编译</h3>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 编译所有模型</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> all</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 或单独编译</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="fu">gcc</span> <span class="at">-O3</span> <span class="at">-march</span><span class="op">=</span>native <span class="at">-o</span> IsingHexaLattice_O3 src/IsingHexagonalLattice.c <span class="at">-lm</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="fu">gcc</span> <span class="at">-O3</span> <span class="at">-march</span><span class="op">=</span>native <span class="at">-o</span> IsingKagomeLattice_O3 src/IsingKagomeLattice.c <span class="at">-lm</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="fu">gcc</span> <span class="at">-O3</span> <span class="at">-march</span><span class="op">=</span>native <span class="at">-o</span> HeisenbergTriangle_O3 src/HeisenbergTriangleLattice.c <span class="at">-lm</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="fu">gcc</span> <span class="at">-O3</span> <span class="at">-march</span><span class="op">=</span>native <span class="at">-o</span> HeisenbergKagome_O3 src/HeisenbergKagomeLattice.c <span class="at">-lm</span></span></code></pre></div>
+<h3 id="运行">运行</h3>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 运行所有仿真</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> run-all</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 或单独运行</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="ex">./IsingHexaLattice_O3</span>      <span class="co"># → results_hexa_lattice.txt</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="ex">./IsingKagomeLattice_O3</span>    <span class="co"># → results_kagome_ising.txt</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="ex">./HeisenbergTriangle_O3</span>    <span class="co"># → results_heisenberg_triangle.txt</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="ex">./HeisenbergKagome_O3</span>      <span class="co"># → results_heisenberg_kagome.txt</span></span></code></pre></div>
+<h3 id="结果分析与绘图">结果分析与绘图</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 单模型绘图</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/analyze_results.py results_hexa_lattice.txt</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 多模型对比</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/compare_models.py results_hexa_lattice.txt <span class="dt">\</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    results_kagome_ising.txt results_heisenberg_triangle.txt <span class="dt">\</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    results_heisenberg_kagome.txt</span></code></pre></div>
+<h3 id="参数调整">参数调整</h3>
+<p>在各模型的 <code>.h</code> 头文件中修改宏定义：</p>
+<ul>
+<li><code>Lx</code>：晶格尺寸（三角：6，Kagome：4）</li>
+<li><code>Nw</code>：预热交换次数（默认：5000）</li>
+<li><code>Np</code>：每次箱的测量交换次数（默认：50000）</li>
+<li><code>Nb</code>：统计箱数（默认：20）</li>
+<li><code>NT</code>：温度点数（默认：101）</li>
+<li><code>J</code>：耦合常数（默认：1.0，反铁磁）</li>
+<li>Heisenberg模型特有：<code>DELTA</code>：自旋扰动幅度（默认：0.4）</li>
+</ul>
+<!-- ## 参考文献
+
+1. G. H. Wannier, *Phys. Rev.* 79, 357 (1950) — 三角晶格Ising反铁磁体的残余熵
+2. R. M. F. Houtappel, *Physica* 16, 425 (1950) — 三角晶格Ising模型的有序-无序问题
+3. K. Hukushima and K. Nemoto, *J. Phys. Soc. Jpn.* 65, 1604 (1996) — 并行回火算法 -->
+<hr />
+<h2 id="附录完整c源码">附录：完整C源码</h2>
+<blockquote>
+<p>所有模型源码位于 <code>src/</code>
+目录。以下以三角晶格Ising模型作为完整示例；其余模型的代码结构相同（各函数一一对应），仅在晶格类型、自旋表示和近邻表上有所不同。</p>
+</blockquote>
+<h3 id="a.1-源码文件清单">A.1 源码文件清单</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>文件</th>
+<th>模型</th>
+<th>晶格</th>
+<th>L</th>
+<th>N</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>src/IsingHexagonalLattice.h</code></td>
+<td>三角Ising</td>
+<td>平行四边形</td>
+<td>6</td>
+<td>36</td>
+</tr>
+<tr class="even">
+<td><code>src/IsingHexagonalLattice.c</code></td>
+<td>主程序</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>src/IsingKagomeLattice.h</code></td>
+<td>Kagome Ising</td>
+<td>3子晶格原胞</td>
+<td>4</td>
+<td>48</td>
+</tr>
+<tr class="even">
+<td><code>src/IsingKagomeLattice.c</code></td>
+<td>主程序</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>src/HeisenbergTriangleLattice.h</code></td>
+<td>三角Heisenberg</td>
+<td>平行四边形</td>
+<td>6</td>
+<td>36</td>
+</tr>
+<tr class="even">
+<td><code>src/HeisenbergTriangleLattice.c</code></td>
+<td>主程序</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>src/HeisenbergKagomeLattice.h</code></td>
+<td>Kagome Heisenberg</td>
+<td>3子晶格原胞</td>
+<td>4</td>
+<td>48</td>
+</tr>
+<tr class="even">
+<td><code>src/HeisenbergKagomeLattice.c</code></td>
+<td>主程序</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>各模型间的差异仅在于： - <strong>Ising vs
+Heisenberg</strong>：自旋类型（<code>int ±1</code> vs
+<code>Spin3D</code> 三维单位矢量）、Metropolis更新方式（翻转 vs
+扰动+重整化） - <strong>三角 vs Kagome</strong>：近邻数（6 vs
+4）、近邻访问方式（<code>NB</code> 宏 vs <code>nbr_kagome</code>
+偏移表）、总格点数</p>
+<h3 id="a.2-isinghexagonallattice.h三角ising头文件">A.2
+IsingHexagonalLattice.h（三角Ising头文件）</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;stdio.h&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;stdint.h&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;math.h&gt;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;stdlib.h&gt;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">  Spin type (Ising: ±1) and grid (Lx × Lx rhombus)</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="kw">typedef</span> <span class="kw">struct</span> <span class="op">{</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> i<span class="op">,</span> j<span class="op">;</span>       <span class="co">/* lattice coordinates */</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> spin<span class="op">;</span>       <span class="co">/* Ising spin ±1 */</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span> Point<span class="op">;</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="kw">typedef</span> Point<span class="op">**</span> Grid<span class="op">;</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="co">  Simulation parameters</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="pp">#define Lx       </span><span class="dv">6</span><span class="pp">               </span><span class="co">/* triangular lattice size (Lx × Lx rhombus) */</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="pp">#define Nsites   </span><span class="op">(</span>Lx<span class="pp"> </span><span class="op">*</span><span class="pp"> </span>Lx<span class="op">)</span><span class="pp">       </span><span class="co">/* total number of sites */</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="pp">#define Nw       </span><span class="dv">5000</span><span class="pp">            </span><span class="co">/* warm-up exchange sweeps */</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="pp">#define Np       </span><span class="dv">50000</span><span class="pp">           </span><span class="co">/* measurement exchange sweeps */</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a><span class="pp">#define Nb       </span><span class="dv">20</span><span class="pp">              </span><span class="co">/* number of bins (jackknife) */</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="pp">#define N0       </span><span class="dv">10</span><span class="pp">              </span><span class="co">/* measure every N0 exchange sweeps */</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a><span class="pp">#define NT       </span><span class="dv">101</span><span class="pp">             </span><span class="co">/* number of temperatures */</span></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="pp">#define NSWEEP   </span><span class="dv">5</span><span class="pp">               </span><span class="co">/* local Metropolis sweeps between exchanges */</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a><span class="pp">#define J        </span><span class="fl">1.0</span><span class="pp">             </span><span class="co">/* coupling constant (J &gt; 0: antiferromagnetic) */</span></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a><span class="pp">#define FACTOR   </span><span class="fl">1.0</span><span class="pp">             </span><span class="co">/* optional prefactor (set to 1.0) */</span></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a><span class="co">  Grid iteration and neighbour access macros</span></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="pp">#define grid_foreach</span><span class="op">(</span><span class="pp">i</span><span class="op">,</span><span class="pp"> j</span><span class="op">)</span><span class="pp">              </span><span class="op">\</span></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a><span class="pp">    </span><span class="cf">for</span><span class="pp"> </span><span class="op">(</span><span class="dt">int</span><span class="pp"> i </span><span class="op">=</span><span class="pp"> </span><span class="dv">0</span><span class="op">;</span><span class="pp"> i </span><span class="op">&lt;</span><span class="pp"> </span>Lx<span class="op">;</span><span class="pp"> </span><span class="op">++</span><span class="pp">i</span><span class="op">)</span><span class="pp">        </span><span class="op">\</span></span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a><span class="pp">        </span><span class="cf">for</span><span class="pp"> </span><span class="op">(</span><span class="dt">int</span><span class="pp"> j </span><span class="op">=</span><span class="pp"> </span><span class="dv">0</span><span class="op">;</span><span class="pp"> j </span><span class="op">&lt;</span><span class="pp"> </span>Lx<span class="op">;</span><span class="pp"> </span><span class="op">++</span><span class="pp">j</span><span class="op">)</span></span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a><span class="co">/* index a neighbour at offset (di,dj) with toroidal PBC */</span></span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a><span class="pp">#define NB</span><span class="op">(</span><span class="pp">i</span><span class="op">,</span><span class="pp">j</span><span class="op">,</span><span class="pp">di</span><span class="op">,</span><span class="pp">dj</span><span class="op">)</span><span class="pp">  grid</span><span class="op">[((</span><span class="pp">i</span><span class="op">)+(</span><span class="pp">di</span><span class="op">)+</span>Lx<span class="op">)%</span>Lx<span class="op">][((</span><span class="pp">j</span><span class="op">)+(</span><span class="pp">dj</span><span class="op">)+</span>Lx<span class="op">)%</span>Lx<span class="op">].</span><span class="pp">spin</span></span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a><span class="co">  PCG32 random number generator (permuted congruential generator, 32-bit)</span></span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">uint64_t</span> pcg_state <span class="op">=</span> <span class="bn">0x853c49e6748fea9b</span><span class="bu">ULL</span><span class="op">;</span></span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">uint64_t</span> pcg_inc   <span class="op">=</span> <span class="bn">0xda3e39cb94b95bdb</span><span class="bu">ULL</span><span class="op">;</span></span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a><span class="dt">uint32_t</span> pcg32_random<span class="op">()</span></span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint64_t</span> oldstate<span class="op">;</span></span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> xorshifted<span class="op">,</span> rot<span class="op">;</span></span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a>    oldstate <span class="op">=</span> pcg_state<span class="op">;</span></span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a>    pcg_state <span class="op">=</span> oldstate <span class="op">*</span> <span class="dv">6364136223846793005</span><span class="bu">ULL</span> <span class="op">+</span> <span class="op">(</span>pcg_inc <span class="op">|</span> <span class="dv">1</span><span class="bu">ULL</span><span class="op">);</span></span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a>    xorshifted <span class="op">=</span> <span class="op">(</span><span class="dt">uint32_t</span><span class="op">)(((</span>oldstate <span class="op">&gt;&gt;</span> <span class="dv">18</span><span class="bu">u</span><span class="op">)</span> <span class="op">^</span> oldstate<span class="op">)</span> <span class="op">&gt;&gt;</span> <span class="dv">27</span><span class="bu">u</span><span class="op">);</span></span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a>    rot <span class="op">=</span> <span class="op">(</span><span class="dt">uint32_t</span><span class="op">)(</span>oldstate <span class="op">&gt;&gt;</span> <span class="dv">59</span><span class="bu">u</span><span class="op">);</span></span>
+<span id="cb10-56"><a href="#cb10-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-57"><a href="#cb10-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">(</span>xorshifted <span class="op">&gt;&gt;</span> rot<span class="op">)</span> <span class="op">|</span> <span class="op">(</span>xorshifted <span class="op">&lt;&lt;</span> <span class="op">((~</span>rot <span class="op">+</span> <span class="dv">1</span><span class="bu">u</span><span class="op">)</span> <span class="op">&amp;</span> <span class="dv">31</span><span class="bu">u</span><span class="op">));</span></span>
+<span id="cb10-58"><a href="#cb10-58" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-59"><a href="#cb10-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> pcg32_srandom<span class="op">(</span><span class="dt">uint64_t</span> initstate<span class="op">,</span> <span class="dt">uint64_t</span> initseq<span class="op">)</span></span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a>    pcg_state <span class="op">=</span> <span class="dv">0</span><span class="bu">U</span><span class="op">;</span></span>
+<span id="cb10-63"><a href="#cb10-63" aria-hidden="true" tabindex="-1"></a>    pcg_inc <span class="op">=</span> <span class="op">(</span>initseq <span class="op">&lt;&lt;</span> <span class="dv">1</span><span class="bu">u</span><span class="op">)</span> <span class="op">|</span> <span class="dv">1</span><span class="bu">u</span><span class="op">;</span></span>
+<span id="cb10-64"><a href="#cb10-64" aria-hidden="true" tabindex="-1"></a>    pcg32_random<span class="op">();</span></span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a>    pcg_state <span class="op">+=</span> initstate<span class="op">;</span></span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a>    pcg32_random<span class="op">();</span></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a><span class="co">/* uniform random number in [0,1) */</span></span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> rand01<span class="op">()</span></span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ldexp<span class="op">((</span><span class="dt">double</span><span class="op">)</span>pcg32_random<span class="op">(),</span> <span class="op">-</span><span class="dv">32</span><span class="op">);</span></span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-75"><a href="#cb10-75" aria-hidden="true" tabindex="-1"></a><span class="co">/* uniform integer in [0, bound-1], unbiased */</span></span>
+<span id="cb10-76"><a href="#cb10-76" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> rand_int<span class="op">(</span><span class="dt">int</span> bound<span class="op">)</span></span>
+<span id="cb10-77"><a href="#cb10-77" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-78"><a href="#cb10-78" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> threshold<span class="op">,</span> r<span class="op">;</span></span>
+<span id="cb10-79"><a href="#cb10-79" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> ubound<span class="op">;</span></span>
+<span id="cb10-80"><a href="#cb10-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-81"><a href="#cb10-81" aria-hidden="true" tabindex="-1"></a>    ubound <span class="op">=</span> <span class="op">(</span><span class="dt">uint32_t</span><span class="op">)</span>bound<span class="op">;</span></span>
+<span id="cb10-82"><a href="#cb10-82" aria-hidden="true" tabindex="-1"></a>    threshold <span class="op">=</span> <span class="op">(~</span>ubound <span class="op">+</span> <span class="dv">1</span><span class="bu">u</span><span class="op">)</span> <span class="op">%</span> ubound<span class="op">;</span></span>
+<span id="cb10-83"><a href="#cb10-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-84"><a href="#cb10-84" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(;;)</span> <span class="op">{</span></span>
+<span id="cb10-85"><a href="#cb10-85" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> pcg32_random<span class="op">();</span></span>
+<span id="cb10-86"><a href="#cb10-86" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>r <span class="op">&gt;=</span> threshold<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb10-87"><a href="#cb10-87" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="op">(</span><span class="dt">int</span><span class="op">)(</span>r <span class="op">%</span> ubound<span class="op">);</span></span>
+<span id="cb10-88"><a href="#cb10-88" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb10-89"><a href="#cb10-89" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-90"><a href="#cb10-90" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-91"><a href="#cb10-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-92"><a href="#cb10-92" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-93"><a href="#cb10-93" aria-hidden="true" tabindex="-1"></a><span class="co">  Grid initialisation — random ±1 spins on each site</span></span>
+<span id="cb10-94"><a href="#cb10-94" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-95"><a href="#cb10-95" aria-hidden="true" tabindex="-1"></a>Grid hex_grid_rand<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb10-96"><a href="#cb10-96" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> spin<span class="op">;</span></span>
+<span id="cb10-97"><a href="#cb10-97" aria-hidden="true" tabindex="-1"></a>    Grid grid <span class="op">=</span> calloc<span class="op">(</span>Lx<span class="op">,</span> <span class="kw">sizeof</span><span class="op">(</span>Point<span class="op">*));</span></span>
+<span id="cb10-98"><a href="#cb10-98" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span><span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> Lx<span class="op">;</span> <span class="op">++</span>i<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb10-99"><a href="#cb10-99" aria-hidden="true" tabindex="-1"></a>        grid<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> calloc<span class="op">(</span>Lx<span class="op">,</span> <span class="kw">sizeof</span><span class="op">(</span>Point<span class="op">));</span></span>
+<span id="cb10-100"><a href="#cb10-100" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span><span class="op">(</span><span class="dt">int</span> j <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> j <span class="op">&lt;</span> Lx<span class="op">;</span> <span class="op">++</span>j<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb10-101"><a href="#cb10-101" aria-hidden="true" tabindex="-1"></a>            spin <span class="op">=</span> <span class="op">(</span>rand01<span class="op">()</span> <span class="op">&lt;</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">?</span> <span class="dv">1</span> <span class="op">:</span> <span class="op">-</span><span class="dv">1</span><span class="op">;</span></span>
+<span id="cb10-102"><a href="#cb10-102" aria-hidden="true" tabindex="-1"></a>            grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">]</span> <span class="op">=</span> <span class="op">(</span>Point<span class="op">){</span>i<span class="op">,</span> j<span class="op">,</span> spin<span class="op">};</span></span>
+<span id="cb10-103"><a href="#cb10-103" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb10-104"><a href="#cb10-104" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-105"><a href="#cb10-105" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> grid<span class="op">;</span></span>
+<span id="cb10-106"><a href="#cb10-106" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-107"><a href="#cb10-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-108"><a href="#cb10-108" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-109"><a href="#cb10-109" aria-hidden="true" tabindex="-1"></a><span class="co">  total_energy — Hamiltonian H = J * Σ_{⟨i,j⟩} S_i S_j  (J &gt; 0: AF)</span></span>
+<span id="cb10-110"><a href="#cb10-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-111"><a href="#cb10-111" aria-hidden="true" tabindex="-1"></a><span class="co">  Sums 3 of the 6 bond directions per site; each undirected bond is</span></span>
+<span id="cb10-112"><a href="#cb10-112" aria-hidden="true" tabindex="-1"></a><span class="co">  counted exactly once, so no division by 2 is needed.</span></span>
+<span id="cb10-113"><a href="#cb10-113" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-114"><a href="#cb10-114" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> total_energy<span class="op">(</span>Grid grid<span class="op">){</span></span>
+<span id="cb10-115"><a href="#cb10-115" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> etot <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb10-116"><a href="#cb10-116" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> ff <span class="op">=</span> FACTOR <span class="op">*</span> FACTOR<span class="op">;</span></span>
+<span id="cb10-117"><a href="#cb10-117" aria-hidden="true" tabindex="-1"></a>    grid_foreach<span class="op">(</span>i<span class="op">,</span> j<span class="op">){</span></span>
+<span id="cb10-118"><a href="#cb10-118" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> s0 <span class="op">=</span> grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb10-119"><a href="#cb10-119" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> s1 <span class="op">=</span> NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb10-120"><a href="#cb10-120" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> s2 <span class="op">=</span> NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb10-121"><a href="#cb10-121" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> s3 <span class="op">=</span> NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb10-122"><a href="#cb10-122" aria-hidden="true" tabindex="-1"></a>        etot <span class="op">+=</span> J <span class="op">*</span> ff <span class="op">*</span> s0 <span class="op">*</span> <span class="op">(</span>s1 <span class="op">+</span> s2 <span class="op">+</span> s3<span class="op">);</span></span>
+<span id="cb10-123"><a href="#cb10-123" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-124"><a href="#cb10-124" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> etot<span class="op">;</span></span>
+<span id="cb10-125"><a href="#cb10-125" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-126"><a href="#cb10-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-127"><a href="#cb10-127" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-128"><a href="#cb10-128" aria-hidden="true" tabindex="-1"></a><span class="co">  delta_energy — ΔE when spin at (i,j) flips:  ΔE = -2·J·S_i · Σ_{j∈nn} S_j</span></span>
+<span id="cb10-129"><a href="#cb10-129" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-130"><a href="#cb10-130" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> delta_energy<span class="op">(</span>Grid grid<span class="op">,</span> <span class="dt">int</span> i<span class="op">,</span> <span class="dt">int</span> j<span class="op">){</span></span>
+<span id="cb10-131"><a href="#cb10-131" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> ff <span class="op">=</span> FACTOR <span class="op">*</span> FACTOR<span class="op">;</span></span>
+<span id="cb10-132"><a href="#cb10-132" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> s0 <span class="op">=</span> grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb10-133"><a href="#cb10-133" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> sum_nb <span class="op">=</span></span>
+<span id="cb10-134"><a href="#cb10-134" aria-hidden="true" tabindex="-1"></a>        NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span>  <span class="dv">1</span><span class="op">,</span>  <span class="dv">0</span><span class="op">)</span> <span class="op">+</span> NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">,</span>  <span class="dv">0</span><span class="op">)</span> <span class="op">+</span></span>
+<span id="cb10-135"><a href="#cb10-135" aria-hidden="true" tabindex="-1"></a>        NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span>  <span class="dv">0</span><span class="op">,</span>  <span class="dv">1</span><span class="op">)</span> <span class="op">+</span> NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span>  <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">)</span> <span class="op">+</span></span>
+<span id="cb10-136"><a href="#cb10-136" aria-hidden="true" tabindex="-1"></a>        NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">,</span>  <span class="dv">1</span><span class="op">)</span> <span class="op">+</span> NB<span class="op">(</span>i<span class="op">,</span> j<span class="op">,</span>  <span class="dv">1</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">);</span></span>
+<span id="cb10-137"><a href="#cb10-137" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="op">-</span><span class="fl">2.0</span> <span class="op">*</span> J <span class="op">*</span> ff <span class="op">*</span> s0 <span class="op">*</span> sum_nb<span class="op">;</span></span>
+<span id="cb10-138"><a href="#cb10-138" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-139"><a href="#cb10-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-140"><a href="#cb10-140" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-141"><a href="#cb10-141" aria-hidden="true" tabindex="-1"></a><span class="co">  mcmove — single Metropolis update: pick random site, propose spin flip,</span></span>
+<span id="cb10-142"><a href="#cb10-142" aria-hidden="true" tabindex="-1"></a><span class="co">  accept with probability min(1, exp(-ΔE/T)).</span></span>
+<span id="cb10-143"><a href="#cb10-143" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-144"><a href="#cb10-144" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> mcmove<span class="op">(</span>Grid grid<span class="op">,</span> <span class="dt">double</span><span class="op">*</span> energy<span class="op">,</span> <span class="dt">double</span> T<span class="op">)</span></span>
+<span id="cb10-145"><a href="#cb10-145" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-146"><a href="#cb10-146" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> i<span class="op">,</span> j<span class="op">;</span></span>
+<span id="cb10-147"><a href="#cb10-147" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> dE<span class="op">,</span> r<span class="op">;</span></span>
+<span id="cb10-148"><a href="#cb10-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-149"><a href="#cb10-149" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> rand_int<span class="op">(</span>Lx<span class="op">);</span></span>
+<span id="cb10-150"><a href="#cb10-150" aria-hidden="true" tabindex="-1"></a>    j <span class="op">=</span> rand_int<span class="op">(</span>Lx<span class="op">);</span></span>
+<span id="cb10-151"><a href="#cb10-151" aria-hidden="true" tabindex="-1"></a>    dE <span class="op">=</span> delta_energy<span class="op">(</span>grid<span class="op">,</span> i<span class="op">,</span> j<span class="op">);</span></span>
+<span id="cb10-152"><a href="#cb10-152" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> rand01<span class="op">();</span></span>
+<span id="cb10-153"><a href="#cb10-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-154"><a href="#cb10-154" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>dE <span class="op">&lt;=</span> <span class="fl">0.0</span> <span class="op">||</span> r <span class="op">&lt;</span> exp<span class="op">(-</span>dE <span class="op">/</span> T<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb10-155"><a href="#cb10-155" aria-hidden="true" tabindex="-1"></a>        grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin <span class="op">=</span> <span class="op">-</span>grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb10-156"><a href="#cb10-156" aria-hidden="true" tabindex="-1"></a>        <span class="op">*</span>energy <span class="op">+=</span> dE<span class="op">;</span></span>
+<span id="cb10-157"><a href="#cb10-157" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-158"><a href="#cb10-158" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-159"><a href="#cb10-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-160"><a href="#cb10-160" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-161"><a href="#cb10-161" aria-hidden="true" tabindex="-1"></a><span class="co">  mc_sweep — one MC sweep = Nsites single-spin flip attempts</span></span>
+<span id="cb10-162"><a href="#cb10-162" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-163"><a href="#cb10-163" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> mc_sweep<span class="op">(</span>Grid grid<span class="op">,</span> <span class="dt">double</span><span class="op">*</span> energy<span class="op">,</span> <span class="dt">double</span> T<span class="op">)</span></span>
+<span id="cb10-164"><a href="#cb10-164" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-165"><a href="#cb10-165" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> n <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> n <span class="op">&lt;</span> Nsites<span class="op">;</span> n<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb10-166"><a href="#cb10-166" aria-hidden="true" tabindex="-1"></a>        mcmove<span class="op">(</span>grid<span class="op">,</span> energy<span class="op">,</span> T<span class="op">);</span></span>
+<span id="cb10-167"><a href="#cb10-167" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-168"><a href="#cb10-168" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-169"><a href="#cb10-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-170"><a href="#cb10-170" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-171"><a href="#cb10-171" aria-hidden="true" tabindex="-1"></a><span class="co">  Replica exchange (parallel tempering)</span></span>
+<span id="cb10-172"><a href="#cb10-172" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-173"><a href="#cb10-173" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> swap_grid_system<span class="op">(</span>Grid gridA<span class="op">,</span> Grid gridB<span class="op">,</span> <span class="dt">double</span> <span class="op">*</span>EA<span class="op">,</span> <span class="dt">double</span> <span class="op">*</span>EB<span class="op">)</span></span>
+<span id="cb10-174"><a href="#cb10-174" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-175"><a href="#cb10-175" aria-hidden="true" tabindex="-1"></a>    grid_foreach<span class="op">(</span>i<span class="op">,</span> j<span class="op">){</span></span>
+<span id="cb10-176"><a href="#cb10-176" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> tmp <span class="op">=</span> gridA<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb10-177"><a href="#cb10-177" aria-hidden="true" tabindex="-1"></a>        gridA<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin <span class="op">=</span> gridB<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb10-178"><a href="#cb10-178" aria-hidden="true" tabindex="-1"></a>        gridB<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin <span class="op">=</span> tmp<span class="op">;</span></span>
+<span id="cb10-179"><a href="#cb10-179" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-180"><a href="#cb10-180" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> e_tmp<span class="op">;</span></span>
+<span id="cb10-181"><a href="#cb10-181" aria-hidden="true" tabindex="-1"></a>    e_tmp <span class="op">=</span> <span class="op">*</span>EA<span class="op">;</span></span>
+<span id="cb10-182"><a href="#cb10-182" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>EA <span class="op">=</span> <span class="op">*</span>EB<span class="op">;</span></span>
+<span id="cb10-183"><a href="#cb10-183" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>EB <span class="op">=</span> e_tmp<span class="op">;</span></span>
+<span id="cb10-184"><a href="#cb10-184" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-185"><a href="#cb10-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-186"><a href="#cb10-186" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> try_exchange<span class="op">(</span>Grid gridA<span class="op">,</span> Grid gridB<span class="op">,</span> <span class="dt">double</span><span class="op">*</span> EA<span class="op">,</span> <span class="dt">double</span><span class="op">*</span> EB<span class="op">,</span> <span class="dt">double</span> TA<span class="op">,</span> <span class="dt">double</span> TB<span class="op">)</span></span>
+<span id="cb10-187"><a href="#cb10-187" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-188"><a href="#cb10-188" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> betaA<span class="op">,</span> betaB<span class="op">,</span> delta<span class="op">;</span></span>
+<span id="cb10-189"><a href="#cb10-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-190"><a href="#cb10-190" aria-hidden="true" tabindex="-1"></a>    betaA <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> TA<span class="op">;</span></span>
+<span id="cb10-191"><a href="#cb10-191" aria-hidden="true" tabindex="-1"></a>    betaB <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> TB<span class="op">;</span></span>
+<span id="cb10-192"><a href="#cb10-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-193"><a href="#cb10-193" aria-hidden="true" tabindex="-1"></a>    delta <span class="op">=</span> <span class="op">(</span>betaA <span class="op">-</span> betaB<span class="op">)</span> <span class="op">*</span> <span class="op">((*</span>EA<span class="op">)</span> <span class="op">-</span> <span class="op">(*</span>EB<span class="op">));</span></span>
+<span id="cb10-194"><a href="#cb10-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-195"><a href="#cb10-195" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>delta <span class="op">&gt;=</span> <span class="fl">0.0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb10-196"><a href="#cb10-196" aria-hidden="true" tabindex="-1"></a>        swap_grid_system<span class="op">(</span>gridA<span class="op">,</span> gridB<span class="op">,</span> EA<span class="op">,</span> EB<span class="op">);</span></span>
+<span id="cb10-197"><a href="#cb10-197" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb10-198"><a href="#cb10-198" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-199"><a href="#cb10-199" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-200"><a href="#cb10-200" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>rand01<span class="op">()</span> <span class="op">&lt;</span> exp<span class="op">(</span>delta<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb10-201"><a href="#cb10-201" aria-hidden="true" tabindex="-1"></a>        swap_grid_system<span class="op">(</span>gridA<span class="op">,</span> gridB<span class="op">,</span> EA<span class="op">,</span> EB<span class="op">);</span></span>
+<span id="cb10-202"><a href="#cb10-202" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb10-203"><a href="#cb10-203" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-204"><a href="#cb10-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-205"><a href="#cb10-205" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb10-206"><a href="#cb10-206" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-207"><a href="#cb10-207" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-208"><a href="#cb10-208" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-209"><a href="#cb10-209" aria-hidden="true" tabindex="-1"></a><span class="co">  Observable — uniform magnetisation per site:  m = (1/N) · Σ_i S_i</span></span>
+<span id="cb10-210"><a href="#cb10-210" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-211"><a href="#cb10-211" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> magnetization_uniform<span class="op">(</span>Grid grid<span class="op">)</span></span>
+<span id="cb10-212"><a href="#cb10-212" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-213"><a href="#cb10-213" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> mz <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb10-214"><a href="#cb10-214" aria-hidden="true" tabindex="-1"></a>    grid_foreach<span class="op">(</span>i<span class="op">,</span> j<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb10-215"><a href="#cb10-215" aria-hidden="true" tabindex="-1"></a>        mz <span class="op">+=</span> FACTOR <span class="op">*</span> grid<span class="op">[</span>i<span class="op">][</span>j<span class="op">].</span>spin<span class="op">;</span></span>
+<span id="cb10-216"><a href="#cb10-216" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-217"><a href="#cb10-217" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mz <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>Nsites<span class="op">;</span></span>
+<span id="cb10-218"><a href="#cb10-218" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb10-219"><a href="#cb10-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-220"><a href="#cb10-220" aria-hidden="true" tabindex="-1"></a><span class="co">/*============================================================================</span></span>
+<span id="cb10-221"><a href="#cb10-221" aria-hidden="true" tabindex="-1"></a><span class="co">  Jackknife error estimation over Nb bins</span></span>
+<span id="cb10-222"><a href="#cb10-222" aria-hidden="true" tabindex="-1"></a><span class="co">  ============================================================================*/</span></span>
+<span id="cb10-223"><a href="#cb10-223" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> computeAverageError<span class="op">(</span><span class="dt">double</span> vBin<span class="op">[],</span> <span class="dt">double</span><span class="op">*</span> vMean<span class="op">,</span> <span class="dt">double</span><span class="op">*</span> vError<span class="op">)</span></span>
+<span id="cb10-224"><a href="#cb10-224" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb10-225"><a href="#cb10-225" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> sum <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb10-226"><a href="#cb10-226" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> Nb<span class="op">;</span> i<span class="op">++)</span> sum <span class="op">+=</span> vBin<span class="op">[</span>i<span class="op">];</span></span>
+<span id="cb10-227"><a href="#cb10-227" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>vMean <span class="op">=</span> sum <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>Nb<span class="op">;</span></span>
+<span id="cb10-228"><a href="#cb10-228" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-229"><a href="#cb10-229" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> err <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb10-230"><a href="#cb10-230" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> Nb<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb10-231"><a href="#cb10-231" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> avg <span class="op">=</span> <span class="op">(</span>Nb <span class="op">*</span> <span class="op">(*</span>vMean<span class="op">)</span> <span class="op">-</span> vBin<span class="op">[</span>i<span class="op">])</span> <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)(</span>Nb <span class="op">-</span> <span class="dv">1</span><span class="op">);</span></span>
+<span id="cb10-232"><a href="#cb10-232" aria-hidden="true" tabindex="-1"></a>        err <span class="op">+=</span> <span class="op">(</span>avg <span class="op">-</span> <span class="op">*</span>vMean<span class="op">)</span> <span class="op">*</span> <span class="op">(</span>avg <span class="op">-</span> <span class="op">*</span>vMean<span class="op">);</span></span>
+<span id="cb10-233"><a href="#cb10-233" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb10-234"><a href="#cb10-234" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>vError <span class="op">=</span> sqrt<span class="op">((</span>Nb <span class="op">-</span> <span class="fl">1.0</span><span class="op">)</span> <span class="op">*</span> err <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>Nb<span class="op">);</span></span>
+<span id="cb10-235"><a href="#cb10-235" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="a.3-isinghexagonallattice.c三角ising主程序">A.3
+IsingHexagonalLattice.c（三角Ising主程序）</h3>
+<div class="sourceCode" id="cb11"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;stdio.h&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;time.h&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;string.h&gt;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;IsingHexagonalLattice.h&quot;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> main<span class="op">(</span><span class="dt">int</span> argc<span class="op">,</span> <span class="dt">char</span><span class="op">*</span> argv<span class="op">[])</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> i<span class="op">,</span> j<span class="op">,</span> k<span class="op">,</span> step<span class="op">;</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> nmeas<span class="op">;</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    Grid gridList<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> Tlist<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> Etot<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> Engy<span class="op">[</span>NT<span class="op">][</span>Nb<span class="op">];</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> Cv<span class="op">[</span>NT<span class="op">][</span>Nb<span class="op">];</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> Mz<span class="op">[</span>NT<span class="op">][</span>Nb<span class="op">];</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> Chi<span class="op">[</span>NT<span class="op">][</span>Nb<span class="op">];</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> sumE<span class="op">[</span>NT<span class="op">],</span> sumE2<span class="op">[</span>NT<span class="op">],</span> sumM<span class="op">[</span>NT<span class="op">],</span> sumM2<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> avgEngy<span class="op">,</span> errEngy<span class="op">;</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> avgCv<span class="op">,</span> errCv<span class="op">;</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> avgMz<span class="op">,</span> errMz<span class="op">;</span></span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> avgChi<span class="op">,</span> errChi<span class="op">;</span></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* exchange acceptance tracking */</span></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> acc_even<span class="op">,</span> acc_odd<span class="op">;</span></span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> att_even<span class="op">,</span> att_odd<span class="op">;</span></span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* per-temperature-pair acceptance tracking */</span></span>
+<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> acc_pair<span class="op">[</span>NT<span class="op">],</span> att_pair<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* replica position tracking */</span></span>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> replica_pos<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> replica_travel<span class="op">[</span>NT<span class="op">];</span></span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Metropolis acceptance tracking */</span></span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> met_att<span class="op">,</span> met_acc<span class="op">;</span></span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> met_accept_rate<span class="op">;</span></span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>    <span class="dt">FILE</span><span class="op">*</span> fp<span class="op">;</span></span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* seed PCG */</span></span>
+<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a>    pcg32_srandom<span class="op">((</span><span class="dt">uint64_t</span><span class="op">)</span>time<span class="op">(</span>NULL<span class="op">),</span> <span class="op">((</span><span class="dt">uint64_t</span><span class="op">)</span>clock<span class="op">()</span> <span class="op">&lt;&lt;</span> <span class="dv">1</span><span class="op">)</span> <span class="op">|</span> <span class="dv">1</span><span class="bu">ULL</span><span class="op">);</span></span>
+<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* temperature ladder: T = 0.02 ... 2.02 */</span></span>
+<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a>        Tlist<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> <span class="fl">0.02</span> <span class="op">+</span> <span class="fl">0.02</span> <span class="op">*</span> i<span class="op">;</span></span>
+<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* initialize replicas */</span></span>
+<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a>        Etot<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> total_energy<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> hex_grid_rand<span class="op">());</span></span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a>        replica_pos<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> i<span class="op">;</span></span>
+<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a>        replica_travel<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-60"><a href="#cb11-60" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;============================================================</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-61"><a href="#cb11-61" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Parallel Tempering: Triangular Lattice AF Ising Model</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-62"><a href="#cb11-62" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;============================================================</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-63"><a href="#cb11-63" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Lx = </span><span class="sc">%d</span><span class="st">,  Nsites = </span><span class="sc">%d\n</span><span class="st">&quot;</span><span class="op">,</span> Lx<span class="op">,</span> Nsites<span class="op">);</span></span>
+<span id="cb11-64"><a href="#cb11-64" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  J = </span><span class="sc">%.1f</span><span class="st"> (antiferromagnetic)</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span> J<span class="op">);</span></span>
+<span id="cb11-65"><a href="#cb11-65" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  NT = </span><span class="sc">%d</span><span class="st">,  T in [</span><span class="sc">%.2f</span><span class="st">, </span><span class="sc">%.2f</span><span class="st">],  dT = </span><span class="sc">%.2f\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a>           NT<span class="op">,</span> Tlist<span class="op">[</span><span class="dv">0</span><span class="op">],</span> Tlist<span class="op">[</span>NT<span class="op">-</span><span class="dv">1</span><span class="op">],</span> Tlist<span class="op">[</span><span class="dv">1</span><span class="op">]-</span>Tlist<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Nw = </span><span class="sc">%d</span><span class="st">,  Np = </span><span class="sc">%d</span><span class="st">,  Nb = </span><span class="sc">%d</span><span class="st">,  N0 = </span><span class="sc">%d</span><span class="st">,  NSWEEP = </span><span class="sc">%d\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a>           Nw<span class="op">,</span> Np<span class="op">,</span> Nb<span class="op">,</span> N0<span class="op">,</span> NSWEEP<span class="op">);</span></span>
+<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Total MC moves per exchange sweep: </span><span class="sc">%d</span><span class="st"> x </span><span class="sc">%d</span><span class="st"> = </span><span class="sc">%d\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a>           NT<span class="op">,</span> NSWEEP <span class="op">*</span> Nsites<span class="op">,</span> NT <span class="op">*</span> NSWEEP <span class="op">*</span> Nsites<span class="op">);</span></span>
+<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;------------------------------------------------------------</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;</span><span class="sc">\n</span><span class="st">Initial energy per site = </span><span class="sc">%.8f\n</span><span class="st">&quot;</span><span class="op">,</span> Etot<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>Nsites<span class="op">);</span></span>
+<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* verify energy consistency at start */</span></span>
+<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> E_recomp <span class="op">=</span> total_energy<span class="op">(</span>gridList<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;Energy drift check (replica 0): tracked=</span><span class="sc">%.8e</span><span class="st">  recomputed=</span><span class="sc">%.8e</span><span class="st">  &quot;</span></span>
+<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a>               <span class="st">&quot;drift=</span><span class="sc">%.2e\n</span><span class="st">&quot;</span><span class="op">,</span> Etot<span class="op">[</span><span class="dv">0</span><span class="op">],</span> E_recomp<span class="op">,</span> Etot<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">-</span> E_recomp<span class="op">);</span></span>
+<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* warm-up with replica exchange */</span></span>
+<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a>    acc_even <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> acc_odd <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-84"><a href="#cb11-84" aria-hidden="true" tabindex="-1"></a>    att_even <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> att_odd <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-85"><a href="#cb11-85" aria-hidden="true" tabindex="-1"></a>    memset<span class="op">(</span>acc_pair<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="kw">sizeof</span><span class="op">(</span>acc_pair<span class="op">));</span></span>
+<span id="cb11-86"><a href="#cb11-86" aria-hidden="true" tabindex="-1"></a>    memset<span class="op">(</span>att_pair<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="kw">sizeof</span><span class="op">(</span>att_pair<span class="op">));</span></span>
+<span id="cb11-87"><a href="#cb11-87" aria-hidden="true" tabindex="-1"></a>    met_att <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-88"><a href="#cb11-88" aria-hidden="true" tabindex="-1"></a>    met_acc <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-89"><a href="#cb11-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-90"><a href="#cb11-90" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;</span><span class="sc">\n</span><span class="st">--- Warm-up Phase (</span><span class="sc">%d</span><span class="st"> exchange sweeps) ---</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span> Nw<span class="op">);</span></span>
+<span id="cb11-91"><a href="#cb11-91" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>step <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> step <span class="op">&lt;</span> Nw<span class="op">;</span> step<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-92"><a href="#cb11-92" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-93"><a href="#cb11-93" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span>j <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> j <span class="op">&lt;</span> NSWEEP<span class="op">;</span> j<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-94"><a href="#cb11-94" aria-hidden="true" tabindex="-1"></a>                mc_sweep<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>Etot<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb11-95"><a href="#cb11-95" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-96"><a href="#cb11-96" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-97"><a href="#cb11-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-98"><a href="#cb11-98" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>step <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-99"><a href="#cb11-99" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT <span class="op">-</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">+=</span> <span class="dv">2</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-100"><a href="#cb11-100" aria-hidden="true" tabindex="-1"></a>                att_even<span class="op">++;</span></span>
+<span id="cb11-101"><a href="#cb11-101" aria-hidden="true" tabindex="-1"></a>                att_pair<span class="op">[</span>i<span class="op">]++;</span></span>
+<span id="cb11-102"><a href="#cb11-102" aria-hidden="true" tabindex="-1"></a>                acc_even <span class="op">+=</span> try_exchange<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">],</span> gridList<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span></span>
+<span id="cb11-103"><a href="#cb11-103" aria-hidden="true" tabindex="-1"></a>                    <span class="op">&amp;</span>Etot<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>Etot<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">]);</span></span>
+<span id="cb11-104"><a href="#cb11-104" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-105"><a href="#cb11-105" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-106"><a href="#cb11-106" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span> <span class="op">{</span></span>
+<span id="cb11-107"><a href="#cb11-107" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">&lt;</span> NT <span class="op">-</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">+=</span> <span class="dv">2</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-108"><a href="#cb11-108" aria-hidden="true" tabindex="-1"></a>                att_odd<span class="op">++;</span></span>
+<span id="cb11-109"><a href="#cb11-109" aria-hidden="true" tabindex="-1"></a>                att_pair<span class="op">[</span>i<span class="op">]++;</span></span>
+<span id="cb11-110"><a href="#cb11-110" aria-hidden="true" tabindex="-1"></a>                acc_odd <span class="op">+=</span> try_exchange<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">],</span> gridList<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span></span>
+<span id="cb11-111"><a href="#cb11-111" aria-hidden="true" tabindex="-1"></a>                    <span class="op">&amp;</span>Etot<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>Etot<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">]);</span></span>
+<span id="cb11-112"><a href="#cb11-112" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-113"><a href="#cb11-113" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-114"><a href="#cb11-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-115"><a href="#cb11-115" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* detailed output at checkpoints */</span></span>
+<span id="cb11-116"><a href="#cb11-116" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">((</span>step <span class="op">+</span> <span class="dv">1</span><span class="op">)</span> <span class="op">%</span> <span class="dv">1000</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-117"><a href="#cb11-117" aria-hidden="true" tabindex="-1"></a>            <span class="dt">double</span> E_recomp <span class="op">=</span> total_energy<span class="op">(</span>gridList<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb11-118"><a href="#cb11-118" aria-hidden="true" tabindex="-1"></a>            printf<span class="op">(</span><span class="st">&quot;  [warm-up </span><span class="sc">%5d</span><span class="st">/</span><span class="sc">%5d</span><span class="st">]  E0(tracked)=</span><span class="sc">%.8e</span><span class="st">  &quot;</span></span>
+<span id="cb11-119"><a href="#cb11-119" aria-hidden="true" tabindex="-1"></a>                   <span class="st">&quot;E0(recomp)=</span><span class="sc">%.8e</span><span class="st">  drift=</span><span class="sc">%.2e</span><span class="st">  &quot;</span></span>
+<span id="cb11-120"><a href="#cb11-120" aria-hidden="true" tabindex="-1"></a>                   <span class="st">&quot;accept(even)=</span><span class="sc">%.3f</span><span class="st">  accept(odd)=</span><span class="sc">%.3f\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-121"><a href="#cb11-121" aria-hidden="true" tabindex="-1"></a>                   step <span class="op">+</span> <span class="dv">1</span><span class="op">,</span> Nw<span class="op">,</span></span>
+<span id="cb11-122"><a href="#cb11-122" aria-hidden="true" tabindex="-1"></a>                   Etot<span class="op">[</span><span class="dv">0</span><span class="op">],</span> E_recomp<span class="op">,</span> Etot<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">-</span> E_recomp<span class="op">,</span></span>
+<span id="cb11-123"><a href="#cb11-123" aria-hidden="true" tabindex="-1"></a>                   att_even <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>acc_even <span class="op">/</span> att_even <span class="op">:</span> <span class="fl">0.0</span><span class="op">,</span></span>
+<span id="cb11-124"><a href="#cb11-124" aria-hidden="true" tabindex="-1"></a>                   att_odd <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>acc_odd <span class="op">/</span> att_odd <span class="op">:</span> <span class="fl">0.0</span><span class="op">);</span></span>
+<span id="cb11-125"><a href="#cb11-125" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-126"><a href="#cb11-126" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-127"><a href="#cb11-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-128"><a href="#cb11-128" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;</span><span class="sc">\n</span><span class="st">--- Warm-up Complete ---</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-129"><a href="#cb11-129" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Overall exchange acceptance:</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-130"><a href="#cb11-130" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;    even pairs: </span><span class="sc">%.4f</span><span class="st">  (</span><span class="sc">%d</span><span class="st">/</span><span class="sc">%d</span><span class="st">)</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-131"><a href="#cb11-131" aria-hidden="true" tabindex="-1"></a>           <span class="op">(</span><span class="dt">double</span><span class="op">)</span>acc_even <span class="op">/</span> att_even<span class="op">,</span> acc_even<span class="op">,</span> att_even<span class="op">);</span></span>
+<span id="cb11-132"><a href="#cb11-132" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;    odd  pairs: </span><span class="sc">%.4f</span><span class="st">  (</span><span class="sc">%d</span><span class="st">/</span><span class="sc">%d</span><span class="st">)</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-133"><a href="#cb11-133" aria-hidden="true" tabindex="-1"></a>           <span class="op">(</span><span class="dt">double</span><span class="op">)</span>acc_odd <span class="op">/</span> att_odd<span class="op">,</span> acc_odd<span class="op">,</span> att_odd<span class="op">);</span></span>
+<span id="cb11-134"><a href="#cb11-134" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-135"><a href="#cb11-135" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* per-temperature acceptance summary */</span></span>
+<span id="cb11-136"><a href="#cb11-136" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Exchange acceptance by temperature pair (sample):</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-137"><a href="#cb11-137" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  T_low  T_high  accept_rate</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-138"><a href="#cb11-138" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT <span class="op">-</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">+=</span> <span class="dv">10</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-139"><a href="#cb11-139" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>att_pair<span class="op">[</span>i<span class="op">]</span> <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-140"><a href="#cb11-140" aria-hidden="true" tabindex="-1"></a>            printf<span class="op">(</span><span class="st">&quot;  </span><span class="sc">%6.3f</span><span class="st">  </span><span class="sc">%6.3f</span><span class="st">  </span><span class="sc">%.4f\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-141"><a href="#cb11-141" aria-hidden="true" tabindex="-1"></a>                   Tlist<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">+</span><span class="dv">1</span><span class="op">],</span></span>
+<span id="cb11-142"><a href="#cb11-142" aria-hidden="true" tabindex="-1"></a>                   <span class="op">(</span><span class="dt">double</span><span class="op">)</span>acc_pair<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> att_pair<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb11-143"><a href="#cb11-143" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-144"><a href="#cb11-144" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-145"><a href="#cb11-145" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-146"><a href="#cb11-146" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* final energy drift check after warm-up */</span></span>
+<span id="cb11-147"><a href="#cb11-147" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-148"><a href="#cb11-148" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> E_recomp0 <span class="op">=</span> total_energy<span class="op">(</span>gridList<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb11-149"><a href="#cb11-149" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> E_recompN <span class="op">=</span> total_energy<span class="op">(</span>gridList<span class="op">[</span>NT<span class="op">-</span><span class="dv">1</span><span class="op">]);</span></span>
+<span id="cb11-150"><a href="#cb11-150" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;  Post-warmup energy drift:</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-151"><a href="#cb11-151" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;    T=</span><span class="sc">%.2f</span><span class="st">: tracked=</span><span class="sc">%.8e</span><span class="st">  recomputed=</span><span class="sc">%.8e</span><span class="st">  drift=</span><span class="sc">%.2e\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-152"><a href="#cb11-152" aria-hidden="true" tabindex="-1"></a>               Tlist<span class="op">[</span><span class="dv">0</span><span class="op">],</span> Etot<span class="op">[</span><span class="dv">0</span><span class="op">],</span> E_recomp0<span class="op">,</span> Etot<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">-</span> E_recomp0<span class="op">);</span></span>
+<span id="cb11-153"><a href="#cb11-153" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;    T=</span><span class="sc">%.2f</span><span class="st">: tracked=</span><span class="sc">%.8e</span><span class="st">  recomputed=</span><span class="sc">%.8e</span><span class="st">  drift=</span><span class="sc">%.2e\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-154"><a href="#cb11-154" aria-hidden="true" tabindex="-1"></a>               Tlist<span class="op">[</span>NT<span class="op">-</span><span class="dv">1</span><span class="op">],</span> Etot<span class="op">[</span>NT<span class="op">-</span><span class="dv">1</span><span class="op">],</span> E_recompN<span class="op">,</span> Etot<span class="op">[</span>NT<span class="op">-</span><span class="dv">1</span><span class="op">]</span> <span class="op">-</span> E_recompN<span class="op">);</span></span>
+<span id="cb11-155"><a href="#cb11-155" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-156"><a href="#cb11-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-157"><a href="#cb11-157" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* measurement with binning */</span></span>
+<span id="cb11-158"><a href="#cb11-158" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;</span><span class="sc">\n</span><span class="st">--- Measurement Phase (</span><span class="sc">%d</span><span class="st"> sweeps/bin, </span><span class="sc">%d</span><span class="st"> bins) ---</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span> Np<span class="op">,</span> Nb<span class="op">);</span></span>
+<span id="cb11-159"><a href="#cb11-159" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>k <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> k <span class="op">&lt;</span> Nb<span class="op">;</span> k<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-160"><a href="#cb11-160" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-161"><a href="#cb11-161" aria-hidden="true" tabindex="-1"></a>            Engy<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span> Cv<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb11-162"><a href="#cb11-162" aria-hidden="true" tabindex="-1"></a>            Mz<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span> Chi<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb11-163"><a href="#cb11-163" aria-hidden="true" tabindex="-1"></a>            sumE<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span> sumE2<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb11-164"><a href="#cb11-164" aria-hidden="true" tabindex="-1"></a>            sumM<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span> sumM2<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb11-165"><a href="#cb11-165" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-166"><a href="#cb11-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-167"><a href="#cb11-167" aria-hidden="true" tabindex="-1"></a>        nmeas <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-168"><a href="#cb11-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-169"><a href="#cb11-169" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span>step <span class="op">=</span> <span class="dv">1</span><span class="op">;</span> step <span class="op">&lt;=</span> Np<span class="op">;</span> step<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-170"><a href="#cb11-170" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-171"><a href="#cb11-171" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> <span class="op">(</span>j <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> j <span class="op">&lt;</span> NSWEEP<span class="op">;</span> j<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-172"><a href="#cb11-172" aria-hidden="true" tabindex="-1"></a>                    mc_sweep<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>Etot<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb11-173"><a href="#cb11-173" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb11-174"><a href="#cb11-174" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-175"><a href="#cb11-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-176"><a href="#cb11-176" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>step <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-177"><a href="#cb11-177" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT <span class="op">-</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">+=</span> <span class="dv">2</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-178"><a href="#cb11-178" aria-hidden="true" tabindex="-1"></a>                    att_even<span class="op">++;</span></span>
+<span id="cb11-179"><a href="#cb11-179" aria-hidden="true" tabindex="-1"></a>                    acc_even <span class="op">+=</span> try_exchange<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">],</span> gridList<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span></span>
+<span id="cb11-180"><a href="#cb11-180" aria-hidden="true" tabindex="-1"></a>                        <span class="op">&amp;</span>Etot<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>Etot<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">]);</span></span>
+<span id="cb11-181"><a href="#cb11-181" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb11-182"><a href="#cb11-182" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-183"><a href="#cb11-183" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span> <span class="op">{</span></span>
+<span id="cb11-184"><a href="#cb11-184" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">&lt;</span> NT <span class="op">-</span> <span class="dv">1</span><span class="op">;</span> i <span class="op">+=</span> <span class="dv">2</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-185"><a href="#cb11-185" aria-hidden="true" tabindex="-1"></a>                    att_odd<span class="op">++;</span></span>
+<span id="cb11-186"><a href="#cb11-186" aria-hidden="true" tabindex="-1"></a>                    acc_odd <span class="op">+=</span> try_exchange<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">],</span> gridList<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span></span>
+<span id="cb11-187"><a href="#cb11-187" aria-hidden="true" tabindex="-1"></a>                        <span class="op">&amp;</span>Etot<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>Etot<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">],</span> Tlist<span class="op">[</span>i<span class="op">],</span> Tlist<span class="op">[</span>i <span class="op">+</span> <span class="dv">1</span><span class="op">]);</span></span>
+<span id="cb11-188"><a href="#cb11-188" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb11-189"><a href="#cb11-189" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-190"><a href="#cb11-190" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-191"><a href="#cb11-191" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>step <span class="op">%</span> N0 <span class="op">==</span> <span class="dv">0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-192"><a href="#cb11-192" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-193"><a href="#cb11-193" aria-hidden="true" tabindex="-1"></a>                    <span class="dt">double</span> mz<span class="op">;</span></span>
+<span id="cb11-194"><a href="#cb11-194" aria-hidden="true" tabindex="-1"></a>                    mz <span class="op">=</span> magnetization_uniform<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb11-195"><a href="#cb11-195" aria-hidden="true" tabindex="-1"></a>                    sumE<span class="op">[</span>i<span class="op">]</span> <span class="op">+=</span> Etot<span class="op">[</span>i<span class="op">];</span></span>
+<span id="cb11-196"><a href="#cb11-196" aria-hidden="true" tabindex="-1"></a>                    sumE2<span class="op">[</span>i<span class="op">]</span> <span class="op">+=</span> Etot<span class="op">[</span>i<span class="op">]</span> <span class="op">*</span> Etot<span class="op">[</span>i<span class="op">];</span></span>
+<span id="cb11-197"><a href="#cb11-197" aria-hidden="true" tabindex="-1"></a>                    sumM<span class="op">[</span>i<span class="op">]</span> <span class="op">+=</span> mz<span class="op">;</span></span>
+<span id="cb11-198"><a href="#cb11-198" aria-hidden="true" tabindex="-1"></a>                    sumM2<span class="op">[</span>i<span class="op">]</span> <span class="op">+=</span> mz <span class="op">*</span> mz<span class="op">;</span></span>
+<span id="cb11-199"><a href="#cb11-199" aria-hidden="true" tabindex="-1"></a>                <span class="op">}</span></span>
+<span id="cb11-200"><a href="#cb11-200" aria-hidden="true" tabindex="-1"></a>                nmeas<span class="op">++;</span></span>
+<span id="cb11-201"><a href="#cb11-201" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-202"><a href="#cb11-202" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-203"><a href="#cb11-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-204"><a href="#cb11-204" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-205"><a href="#cb11-205" aria-hidden="true" tabindex="-1"></a>            <span class="dt">double</span> aveE<span class="op">,</span> aveE2<span class="op">,</span> aveM<span class="op">,</span> aveM2<span class="op">;</span></span>
+<span id="cb11-206"><a href="#cb11-206" aria-hidden="true" tabindex="-1"></a>            aveE <span class="op">=</span> sumE<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>nmeas<span class="op">;</span></span>
+<span id="cb11-207"><a href="#cb11-207" aria-hidden="true" tabindex="-1"></a>            aveE2 <span class="op">=</span> sumE2<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>nmeas<span class="op">;</span></span>
+<span id="cb11-208"><a href="#cb11-208" aria-hidden="true" tabindex="-1"></a>            aveM <span class="op">=</span> sumM<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>nmeas<span class="op">;</span></span>
+<span id="cb11-209"><a href="#cb11-209" aria-hidden="true" tabindex="-1"></a>            aveM2 <span class="op">=</span> sumM2<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>nmeas<span class="op">;</span></span>
+<span id="cb11-210"><a href="#cb11-210" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-211"><a href="#cb11-211" aria-hidden="true" tabindex="-1"></a>            Engy<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span> <span class="op">=</span> aveE <span class="op">/</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>Nsites<span class="op">;</span></span>
+<span id="cb11-212"><a href="#cb11-212" aria-hidden="true" tabindex="-1"></a>            Cv<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span>  <span class="op">=</span> <span class="op">(</span>aveE2 <span class="op">-</span> aveE <span class="op">*</span> aveE<span class="op">)</span> <span class="op">/</span> <span class="op">((</span><span class="dt">double</span><span class="op">)</span>Nsites <span class="op">*</span> Tlist<span class="op">[</span>i<span class="op">]</span> <span class="op">*</span> Tlist<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb11-213"><a href="#cb11-213" aria-hidden="true" tabindex="-1"></a>            Mz<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span>  <span class="op">=</span> fabs<span class="op">(</span>aveM<span class="op">);</span></span>
+<span id="cb11-214"><a href="#cb11-214" aria-hidden="true" tabindex="-1"></a>            Chi<span class="op">[</span>i<span class="op">][</span>k<span class="op">]</span> <span class="op">=</span> <span class="op">(</span><span class="dt">double</span><span class="op">)</span>Nsites <span class="op">*</span> <span class="op">(</span>aveM2 <span class="op">-</span> aveM <span class="op">*</span> aveM<span class="op">)</span> <span class="op">/</span> Tlist<span class="op">[</span>i<span class="op">];</span></span>
+<span id="cb11-215"><a href="#cb11-215" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-216"><a href="#cb11-216" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-217"><a href="#cb11-217" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;  bin </span><span class="sc">%2d</span><span class="st"> / </span><span class="sc">%2d</span><span class="st"> finished  (measurements: </span><span class="sc">%d</span><span class="st"> per bin)</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-218"><a href="#cb11-218" aria-hidden="true" tabindex="-1"></a>               k <span class="op">+</span> <span class="dv">1</span><span class="op">,</span> Nb<span class="op">,</span> nmeas<span class="op">);</span></span>
+<span id="cb11-219"><a href="#cb11-219" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-220"><a href="#cb11-220" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-221"><a href="#cb11-221" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* final energy drift check */</span></span>
+<span id="cb11-222"><a href="#cb11-222" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;</span><span class="sc">\n</span><span class="st">--- Final Energy Drift Check ---</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-223"><a href="#cb11-223" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i <span class="op">+=</span> <span class="dv">20</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-224"><a href="#cb11-224" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> E_recomp <span class="op">=</span> total_energy<span class="op">(</span>gridList<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb11-225"><a href="#cb11-225" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;  T=</span><span class="sc">%.2f</span><span class="st">: tracked=</span><span class="sc">%.8e</span><span class="st">  recomputed=</span><span class="sc">%.8e</span><span class="st">  drift=</span><span class="sc">%.2e\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-226"><a href="#cb11-226" aria-hidden="true" tabindex="-1"></a>               Tlist<span class="op">[</span>i<span class="op">],</span> Etot<span class="op">[</span>i<span class="op">],</span> E_recomp<span class="op">,</span> Etot<span class="op">[</span>i<span class="op">]</span> <span class="op">-</span> E_recomp<span class="op">);</span></span>
+<span id="cb11-227"><a href="#cb11-227" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-228"><a href="#cb11-228" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-229"><a href="#cb11-229" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* write results */</span></span>
+<span id="cb11-230"><a href="#cb11-230" aria-hidden="true" tabindex="-1"></a>    fp <span class="op">=</span> fopen<span class="op">(</span><span class="st">&quot;results_hexa_lattice.txt&quot;</span><span class="op">,</span> <span class="st">&quot;w&quot;</span><span class="op">);</span></span>
+<span id="cb11-231"><a href="#cb11-231" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>fp <span class="op">==</span> NULL<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-232"><a href="#cb11-232" aria-hidden="true" tabindex="-1"></a>        printf<span class="op">(</span><span class="st">&quot;Error: cannot open results_hexa_lattice.txt for writing.</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-233"><a href="#cb11-233" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb11-234"><a href="#cb11-234" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-235"><a href="#cb11-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-236"><a href="#cb11-236" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# Parallel Tempering: Triangular Lattice AF Ising Model</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-237"><a href="#cb11-237" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# Lx=</span><span class="sc">%d</span><span class="st">  Nsites=</span><span class="sc">%d</span><span class="st">  Nw=</span><span class="sc">%d</span><span class="st">  Np=</span><span class="sc">%d</span><span class="st">  Nb=</span><span class="sc">%d</span><span class="st">  N0=</span><span class="sc">%d</span><span class="st">  NT=</span><span class="sc">%d</span><span class="st">  NSWEEP=</span><span class="sc">%d\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-238"><a href="#cb11-238" aria-hidden="true" tabindex="-1"></a>            Lx<span class="op">,</span> Nsites<span class="op">,</span> Nw<span class="op">,</span> Np<span class="op">,</span> Nb<span class="op">,</span> N0<span class="op">,</span> NT<span class="op">,</span> NSWEEP<span class="op">);</span></span>
+<span id="cb11-239"><a href="#cb11-239" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# J = </span><span class="sc">%.1f</span><span class="st">  (antiferromagnetic)</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span> J<span class="op">);</span></span>
+<span id="cb11-240"><a href="#cb11-240" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# exchange_accept_even = </span><span class="sc">%.8f\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-241"><a href="#cb11-241" aria-hidden="true" tabindex="-1"></a>            <span class="op">(</span>att_even <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span> <span class="op">?</span> <span class="op">((</span><span class="dt">double</span><span class="op">)</span>acc_even <span class="op">/</span> att_even<span class="op">)</span> <span class="op">:</span> <span class="fl">0.0</span><span class="op">);</span></span>
+<span id="cb11-242"><a href="#cb11-242" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# exchange_accept_odd  = </span><span class="sc">%.8f\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-243"><a href="#cb11-243" aria-hidden="true" tabindex="-1"></a>            <span class="op">(</span>att_odd <span class="op">&gt;</span> <span class="dv">0</span><span class="op">)</span> <span class="op">?</span> <span class="op">((</span><span class="dt">double</span><span class="op">)</span>acc_odd <span class="op">/</span> att_odd<span class="op">)</span> <span class="op">:</span> <span class="fl">0.0</span><span class="op">);</span></span>
+<span id="cb11-244"><a href="#cb11-244" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# T</span><span class="sc">\t</span><span class="st">E</span><span class="sc">\t</span><span class="st">E_err</span><span class="sc">\t</span><span class="st">Cv</span><span class="sc">\t</span><span class="st">Cv_err</span><span class="sc">\t</span><span class="st">Mz</span><span class="sc">\t</span><span class="st">Mz_err</span><span class="sc">\t</span><span class="st">Chi</span><span class="sc">\t</span><span class="st">Chi_err</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-245"><a href="#cb11-245" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-246"><a href="#cb11-246" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-247"><a href="#cb11-247" aria-hidden="true" tabindex="-1"></a>        computeAverageError<span class="op">(</span>Engy<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>avgEngy<span class="op">,</span> <span class="op">&amp;</span>errEngy<span class="op">);</span></span>
+<span id="cb11-248"><a href="#cb11-248" aria-hidden="true" tabindex="-1"></a>        computeAverageError<span class="op">(</span>Cv<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>avgCv<span class="op">,</span> <span class="op">&amp;</span>errCv<span class="op">);</span></span>
+<span id="cb11-249"><a href="#cb11-249" aria-hidden="true" tabindex="-1"></a>        computeAverageError<span class="op">(</span>Mz<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>avgMz<span class="op">,</span> <span class="op">&amp;</span>errMz<span class="op">);</span></span>
+<span id="cb11-250"><a href="#cb11-250" aria-hidden="true" tabindex="-1"></a>        computeAverageError<span class="op">(</span>Chi<span class="op">[</span>i<span class="op">],</span> <span class="op">&amp;</span>avgChi<span class="op">,</span> <span class="op">&amp;</span>errChi<span class="op">);</span></span>
+<span id="cb11-251"><a href="#cb11-251" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-252"><a href="#cb11-252" aria-hidden="true" tabindex="-1"></a>        fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;</span><span class="sc">%12.8f\t%24.16e\t%24.16e\t%24.16e\t%24.16e\t%24.16e\t%24.16e\t%24.16e\t%24.16e\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-253"><a href="#cb11-253" aria-hidden="true" tabindex="-1"></a>                Tlist<span class="op">[</span>i<span class="op">],</span></span>
+<span id="cb11-254"><a href="#cb11-254" aria-hidden="true" tabindex="-1"></a>                avgEngy<span class="op">,</span> errEngy<span class="op">,</span></span>
+<span id="cb11-255"><a href="#cb11-255" aria-hidden="true" tabindex="-1"></a>                avgCv<span class="op">,</span> errCv<span class="op">,</span></span>
+<span id="cb11-256"><a href="#cb11-256" aria-hidden="true" tabindex="-1"></a>                avgMz<span class="op">,</span> errMz<span class="op">,</span></span>
+<span id="cb11-257"><a href="#cb11-257" aria-hidden="true" tabindex="-1"></a>                avgChi<span class="op">,</span> errChi<span class="op">);</span></span>
+<span id="cb11-258"><a href="#cb11-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-259"><a href="#cb11-259" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>i <span class="op">%</span> <span class="dv">10</span> <span class="op">==</span> <span class="dv">0</span> <span class="op">||</span> i <span class="op">==</span> NT <span class="op">-</span> <span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-260"><a href="#cb11-260" aria-hidden="true" tabindex="-1"></a>            printf<span class="op">(</span><span class="st">&quot;  T=</span><span class="sc">%8.4f</span><span class="st"> : E=</span><span class="sc">%12.8f</span><span class="st">(</span><span class="sc">%.1e</span><span class="st">)  Cv=</span><span class="sc">%12.8f</span><span class="st">(</span><span class="sc">%.1e</span><span class="st">)  &quot;</span></span>
+<span id="cb11-261"><a href="#cb11-261" aria-hidden="true" tabindex="-1"></a>                   <span class="st">&quot;Mz=</span><span class="sc">%10.6f</span><span class="st">(</span><span class="sc">%.1e</span><span class="st">)  Chi=</span><span class="sc">%12.8f</span><span class="st">(</span><span class="sc">%.1e</span><span class="st">)</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span></span>
+<span id="cb11-262"><a href="#cb11-262" aria-hidden="true" tabindex="-1"></a>                   Tlist<span class="op">[</span>i<span class="op">],</span> avgEngy<span class="op">,</span> errEngy<span class="op">,</span> avgCv<span class="op">,</span> errCv<span class="op">,</span></span>
+<span id="cb11-263"><a href="#cb11-263" aria-hidden="true" tabindex="-1"></a>                   avgMz<span class="op">,</span> errMz<span class="op">,</span> avgChi<span class="op">,</span> errChi<span class="op">);</span></span>
+<span id="cb11-264"><a href="#cb11-264" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-265"><a href="#cb11-265" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-266"><a href="#cb11-266" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-267"><a href="#cb11-267" aria-hidden="true" tabindex="-1"></a>    fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;#</span><span class="sc">\n</span><span class="st"># Key physical results:</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-268"><a href="#cb11-268" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb11-269"><a href="#cb11-269" aria-hidden="true" tabindex="-1"></a>        <span class="dt">int</span> i_peak <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-270"><a href="#cb11-270" aria-hidden="true" tabindex="-1"></a>        <span class="dt">double</span> cv_max <span class="op">=</span> <span class="fl">0.0</span><span class="op">;</span></span>
+<span id="cb11-271"><a href="#cb11-271" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="op">(</span>i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> NT<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb11-272"><a href="#cb11-272" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>Cv<span class="op">[</span>i<span class="op">][</span><span class="dv">0</span><span class="op">]</span> <span class="op">&gt;</span> cv_max<span class="op">)</span> <span class="op">{</span> cv_max <span class="op">=</span> Cv<span class="op">[</span>i<span class="op">][</span><span class="dv">0</span><span class="op">];</span> i_peak <span class="op">=</span> i<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb11-273"><a href="#cb11-273" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-274"><a href="#cb11-274" aria-hidden="true" tabindex="-1"></a>        fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# Cv peak: </span><span class="sc">%.6f</span><span class="st"> at T = </span><span class="sc">%.4f\n</span><span class="st">&quot;</span><span class="op">,</span> Cv<span class="op">[</span>i_peak<span class="op">][</span>Nb<span class="op">/</span><span class="dv">2</span><span class="op">],</span> Tlist<span class="op">[</span>i_peak<span class="op">]);</span></span>
+<span id="cb11-275"><a href="#cb11-275" aria-hidden="true" tabindex="-1"></a>        fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# E(T_min) = </span><span class="sc">%.8f</span><span class="st"> per site</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span> Engy<span class="op">[</span><span class="dv">0</span><span class="op">][</span>Nb<span class="op">/</span><span class="dv">2</span><span class="op">]);</span></span>
+<span id="cb11-276"><a href="#cb11-276" aria-hidden="true" tabindex="-1"></a>        fprintf<span class="op">(</span>fp<span class="op">,</span> <span class="st">&quot;# chi*T (low-T) = </span><span class="sc">%.6f\n</span><span class="st">&quot;</span><span class="op">,</span> Chi<span class="op">[</span><span class="dv">0</span><span class="op">][</span>Nb<span class="op">/</span><span class="dv">2</span><span class="op">]</span> <span class="op">*</span> Tlist<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb11-277"><a href="#cb11-277" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-278"><a href="#cb11-278" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-279"><a href="#cb11-279" aria-hidden="true" tabindex="-1"></a>    fclose<span class="op">(</span>fp<span class="op">);</span></span>
+<span id="cb11-280"><a href="#cb11-280" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-281"><a href="#cb11-281" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;</span><span class="sc">\n</span><span class="st">============================================================</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-282"><a href="#cb11-282" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;  Simulation complete. Results written to results_hexa_lattice.txt</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-283"><a href="#cb11-283" aria-hidden="true" tabindex="-1"></a>    printf<span class="op">(</span><span class="st">&quot;============================================================</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">);</span></span>
+<span id="cb11-284"><a href="#cb11-284" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-285"><a href="#cb11-285" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb11-286"><a href="#cb11-286" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="a.4-其余模型的代码">A.4 其余模型的代码</h3>
+<p>Kagome Ising、三角Heisenberg、Kagome Heisenberg
+三个模型的代码结构与以上三角Ising完全一致——各函数一一对应，仅在以下方面不同：</p>
+<table>
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 15%" />
+<col style="width: 20%" />
+<col style="width: 23%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>方面</th>
+<th>三角Ising</th>
+<th>Kagome Ising</th>
+<th>三角Heisenberg</th>
+<th>Kagome Heisenberg</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>自旋类型</td>
+<td><code>int ±1</code></td>
+<td><code>int ±1</code></td>
+<td><code>Spin3D</code> (3D矢量)</td>
+<td><code>Spin3D</code> (3D矢量)</td>
+</tr>
+<tr class="even">
+<td>格点数组</td>
+<td><code>Grid</code> (Lx×Lx)</td>
+<td><code>KagomeGrid</code> (Lx×Lx×3)</td>
+<td><code>HeisGrid</code> (Lx×Lx)</td>
+<td><code>Spin3D(*)[Lx][3]</code></td>
+</tr>
+<tr class="odd">
+<td>近邻数</td>
+<td>6</td>
+<td>4</td>
+<td>6</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td>近邻访问</td>
+<td><code>NB(i,j,di,dj)</code> 宏</td>
+<td><code>nbr_kagome[a][n][c]</code> 表</td>
+<td><code>NB(i,j,di,dj)</code> 宏</td>
+<td><code>nb_vecsum()</code> 内联函数</td>
+</tr>
+<tr class="odd">
+<td>总能量</td>
+<td>直接求和（每键计1次）</td>
+<td>求和÷2（每键计2次）</td>
+<td>直接求和</td>
+<td>求和÷2</td>
+</tr>
+<tr class="even">
+<td>MC更新</td>
+<td>自旋翻转</td>
+<td>自旋翻转</td>
+<td>随机扰动+重整化</td>
+<td>随机扰动+重整化</td>
+</tr>
+<tr class="odd">
+<td>磁化强度</td>
+<td>标量平均</td>
+<td>标量平均</td>
+<td>矢量和的模/N</td>
+<td>矢量和的模/N</td>
+</tr>
+</tbody>
+</table>
+<p>完整源码见 <code>src/</code> 目录下对应的 <code>.h</code> 和
+<code>.c</code> 文件。</p>
+
+</body>
+</html>
