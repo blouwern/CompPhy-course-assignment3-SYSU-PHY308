@@ -876,4 +876,5 @@ Kagome Ising、三角Heisenberg、Kagome Heisenberg 三个模型的代码结构�
 | MC更新 | 自旋翻转 | 自旋翻转 | 随机扰动+重整化 | 随机扰动+重整化 |
 | 磁化强度 | 标量平均 | 标量平均 | 矢量和的模/N | 矢量和的模/N |
 
-完整源码见 `src/` 目录下对应的 `.h` 和 `.c` 文件。
+各模型的完整源码见 [GitHub 仓库](https://github.com/blouwern/CompPhy-course-assignment3-SYSU-PHY308)：
+`src/` 目录下对应的 `.h` 和 `.c` 文件。
