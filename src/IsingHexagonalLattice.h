@@ -3,42 +3,45 @@
 #include <math.h>
 #include <stdlib.h>
 
-typedef struct{
-    int i;
-    int j;
-    int spin;
+/*============================================================================
+  Spin type (Ising: ±1) and grid (Lx × Lx rhombus)
+  ============================================================================*/
+typedef struct {
+    int i, j;       /* lattice coordinates */
+    int spin;       /* Ising spin ±1 */
 } Point;
 typedef Point** Grid;
 
-/*========================
-  Parameters
-========================*/
-#define Lx 6                  /* triangular lattice size (Lx x Lx rhombus) */
-#define Nsites (Lx * Lx)      /* total number of sites = 36 */
+/*============================================================================
+  Simulation parameters
+  ============================================================================*/
+#define Lx       6               /* triangular lattice size (Lx × Lx rhombus) */
+#define Nsites   (Lx * Lx)       /* total number of sites */
+#define Nw       5000            /* warm-up exchange sweeps */
+#define Np       50000           /* measurement exchange sweeps */
+#define Nb       20              /* number of bins (jackknife) */
+#define N0       10              /* measure every N0 exchange sweeps */
+#define NT       101             /* number of temperatures */
+#define NSWEEP   5               /* local Metropolis sweeps between exchanges */
+#define J        1.0             /* coupling constant (J > 0: antiferromagnetic) */
 
-#define Nw 5000               /* warm-up exchange sweeps */
-#define Np 50000              /* measurement exchange sweeps */
-#define Nb 20                 /* number of bins */
-#define N0 10                 /* measure every N0 exchange sweeps */
+#define FACTOR   1.0             /* optional prefactor (set to 1.0) */
 
-#define NT 101                /* number of temperatures */
-#define NSWEEP 5              /* local Metropolis sweeps between exchanges */
-
-#define J 1.0                 /* antiferromagnetic coupling */
-#define FACTOR 1.0
-
+/*============================================================================
+  Grid iteration and neighbour access macros
+  ============================================================================*/
 #define grid_foreach(i, j)              \
-    for(int i = 0; i < Lx; ++i)         \
-    for(int j = 0; j < Lx; ++j)
+    for (int i = 0; i < Lx; ++i)        \
+        for (int j = 0; j < Lx; ++j)
 
-/* macro for 6 neighbours on triangular lattice with toroidal PBC */
+/* index a neighbour at offset (di,dj) with toroidal PBC */
 #define NB(i,j,di,dj)  grid[((i)+(di)+Lx)%Lx][((j)+(dj)+Lx)%Lx].spin
 
-/*========================
-  PCG32 random generator
-========================*/
+/*============================================================================
+  PCG32 random number generator (permuted congruential generator, 32-bit)
+  ============================================================================*/
 static uint64_t pcg_state = 0x853c49e6748fea9bULL;
-static uint64_t pcg_inc = 0xda3e39cb94b95bdbULL;
+static uint64_t pcg_inc   = 0xda3e39cb94b95bdbULL;
 
 uint32_t pcg32_random()
 {
@@ -86,9 +89,9 @@ int rand_int(int bound)
     }
 }
 
-/*========================
-  triangular lattice initialization (Lx x Lx rhombus)
-========================*/
+/*============================================================================
+  Grid initialisation — random ±1 spins on each site
+  ============================================================================*/
 Grid hex_grid_rand() {
     int spin;
     Grid grid = calloc(Lx, sizeof(Point*));
@@ -102,11 +105,12 @@ Grid hex_grid_rand() {
     return grid;
 }
 
-/*========================
-  Energy: H = J * sum_{<a,b>} S_a S_b   (antiferromagnetic J>0)
-  total_energy sums 3 of 6 bond directions;
-  each undirected bond is counted exactly once.
-========================*/
+/*============================================================================
+  total_energy — Hamiltonian H = J * Σ_{⟨i,j⟩} S_i S_j  (J > 0: AF)
+
+  Sums 3 of the 6 bond directions per site; each undirected bond is
+  counted exactly once, so no division by 2 is needed.
+  ============================================================================*/
 double total_energy(Grid grid){
     double etot = 0.0;
     double ff = FACTOR * FACTOR;
@@ -120,7 +124,9 @@ double total_energy(Grid grid){
     return etot;
 }
 
-/* energy change if spin at (i,j) is flipped */
+/*============================================================================
+  delta_energy — ΔE when spin at (i,j) flips:  ΔE = -2·J·S_i · Σ_{j∈nn} S_j
+  ============================================================================*/
 double delta_energy(Grid grid, int i, int j){
     double ff = FACTOR * FACTOR;
     double s0 = grid[i][j].spin;
@@ -131,9 +137,10 @@ double delta_energy(Grid grid, int i, int j){
     return -2.0 * J * ff * s0 * sum_nb;
 }
 
-/*========================
-  One local Metropolis move
-========================*/
+/*============================================================================
+  mcmove — single Metropolis update: pick random site, propose spin flip,
+  accept with probability min(1, exp(-ΔE/T)).
+  ============================================================================*/
 void mcmove(Grid grid, double* energy, double T)
 {
     int i, j;
@@ -150,7 +157,9 @@ void mcmove(Grid grid, double* energy, double T)
     }
 }
 
-/* one MC sweep = Nsites single-spin attempts */
+/*============================================================================
+  mc_sweep — one MC sweep = Nsites single-spin flip attempts
+  ============================================================================*/
 void mc_sweep(Grid grid, double* energy, double T)
 {
     for (int n = 0; n < Nsites; n++) {
@@ -158,9 +167,9 @@ void mc_sweep(Grid grid, double* energy, double T)
     }
 }
 
-/*========================
-  Replica exchange
-========================*/
+/*============================================================================
+  Replica exchange (parallel tempering)
+  ============================================================================*/
 void swap_grid_system(Grid gridA, Grid gridB, double *EA, double *EB)
 {
     grid_foreach(i, j){
@@ -196,35 +205,31 @@ int try_exchange(Grid gridA, Grid gridB, double* EA, double* EB, double TA, doub
     return 0;
 }
 
-/*========================
-  Observables
-========================*/
+/*============================================================================
+  Observable — uniform magnetisation per site:  m = (1/N) · Σ_i S_i
+  ============================================================================*/
 double magnetization_uniform(Grid grid)
 {
     double mz = 0.0;
-    grid_foreach(i, j){
+    grid_foreach(i, j) {
         mz += FACTOR * grid[i][j].spin;
     }
     return mz / (double)Nsites;
 }
 
-/*========================
-  Jackknife over bins
-========================*/
+/*============================================================================
+  Jackknife error estimation over Nb bins
+  ============================================================================*/
 void computeAverageError(double vBin[], double* vMean, double* vError)
 {
-    int i;
-    double sum, avg, err;
-
-    sum = 0.0;
-    for (i = 0; i < Nb; i++) sum += vBin[i];
+    double sum = 0.0;
+    for (int i = 0; i < Nb; i++) sum += vBin[i];
     *vMean = sum / (double)Nb;
 
-    err = 0.0;
-    for (i = 0; i < Nb; i++) {
-        avg = (Nb * (*vMean) - vBin[i]) / (double)(Nb - 1);
-        err += (avg - (*vMean)) * (avg - (*vMean));
+    double err = 0.0;
+    for (int i = 0; i < Nb; i++) {
+        double avg = (Nb * (*vMean) - vBin[i]) / (double)(Nb - 1);
+        err += (avg - *vMean) * (avg - *vMean);
     }
-
     *vError = sqrt((Nb - 1.0) * err / (double)Nb);
 }
